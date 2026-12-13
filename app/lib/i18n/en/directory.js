@@ -169,6 +169,9 @@ const directory = {
   "Studentët nga Kosova mund të aplikojnë. Aplikimi bëhet direkt te faqja e programit, zakonisht nga tetori deri në janar, për vitin akademik pasardhës.":
     "Students from Kosovo can apply. Applications go directly to each programme's website, usually from October to January, for the following academic year.",
   "Kërko programin": "Search programmes",
+  "Faqosja e programeve": "Programme pages",
+  "Shfaqen {from}-{to} nga {total} programe": "Showing {from}-{to} of {total} programmes",
+  "Tjetra": "Next",
   "Kërko programin: AI, energji, ushqim...": "Search programmes: AI, energy, food...",
   "{n} programe": "{n} programmes",
   "Lista e programeve po përgatitet.": "The list of programmes is being prepared.",

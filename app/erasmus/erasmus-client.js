@@ -194,13 +194,34 @@ function CallsView({ calls, checkedAt }) {
   );
 }
 
+const MUNDUS_PAGE_SIZE = 20;
+
+/** Up to five page numbers around the current one. */
+function pageWindow(current, total) {
+  const start = Math.max(1, Math.min(current - 2, total - 4));
+  const end = Math.min(total, start + 4);
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+}
+
 function MundusView({ programmes, checkedAt }) {
   const t = useT();
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
   const shown = useMemo(
     () => programmes.filter((p) => matchesSearch(q, p.name, p.acronym)),
     [programmes, q]
   );
+  const totalPages = Math.max(1, Math.ceil(shown.length / MUNDUS_PAGE_SIZE));
+  const current = Math.min(page, totalPages);
+  const from = (current - 1) * MUNDUS_PAGE_SIZE;
+  const pageItems = shown.slice(from, from + MUNDUS_PAGE_SIZE);
+
+  const goToPage = (next) => {
+    const clamped = Math.min(Math.max(1, next), totalPages);
+    if (clamped === current) return;
+    setPage(clamped);
+    document.getElementById("mundus-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <>
@@ -213,14 +234,17 @@ function MundusView({ programmes, checkedAt }) {
         </p>
       </div>
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div id="mundus-results" className="mb-6 flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
         <label className="relative w-full max-w-md">
           <span className="sr-only">{t("Kërko programin")}</span>
           <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" aria-hidden />
           <input
             type="search"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
             placeholder={t("Kërko programin: AI, energji, ushqim...")}
             className="input-srh pl-12"
           />
@@ -235,7 +259,7 @@ function MundusView({ programmes, checkedAt }) {
         <p className="surface-card p-8 text-center text-gray-600">{t("Lista e programeve po përgatitet.")}</p>
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {shown.map((p) => (
+          {pageItems.map((p) => (
             <li key={p.project_id}>
               <a
                 href={p.site_url}
@@ -252,6 +276,54 @@ function MundusView({ programmes, checkedAt }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {totalPages > 1 && (
+        <nav
+          className="mt-8 flex flex-col items-center justify-between gap-4 sm:flex-row"
+          aria-label={t("Faqosja e programeve")}
+        >
+          <p className="text-sm font-semibold text-gray-600">
+            {t("Shfaqen {from}-{to} nga {total} programe", {
+              from: from + 1,
+              to: from + pageItems.length,
+              total: shown.length,
+            })}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => goToPage(current - 1)}
+              disabled={current <= 1}
+              className="btn-outline min-h-[42px] px-4 py-2 disabled:opacity-40"
+            >
+              {t("Më parë")}
+            </button>
+            {pageWindow(current, totalPages).map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => goToPage(n)}
+                className={`min-h-[42px] min-w-[42px] rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
+                  n === current
+                    ? "bg-burgundy-600 text-white shadow-sm"
+                    : "border border-gray-200 bg-surface text-navy-900 hover:border-burgundy-600 hover:text-burgundy-600"
+                }`}
+                aria-current={n === current ? "page" : undefined}
+              >
+                {n}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => goToPage(current + 1)}
+              disabled={current >= totalPages}
+              className="btn-outline min-h-[42px] px-4 py-2 disabled:opacity-40"
+            >
+              {t("Tjetra")}
+            </button>
+          </div>
+        </nav>
       )}
 
       <p className="mt-8 text-sm text-gray-600">
