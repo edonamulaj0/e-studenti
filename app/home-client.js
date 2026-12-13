@@ -6,8 +6,11 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, ChevronDown, Search } from "lucide-react";
 import ViberIcon, { VIBER_URL } from "./components/ViberIcon";
 import NavTile from "./components/NavTile";
+import Photo from "./components/Photo";
+import Section from "./components/Section";
 import { useT } from "./components/Preferences";
 import { NAV_GROUPS } from "./lib/navigation";
+import { PHOTOS } from "./lib/photos";
 import { FAQ_TEASER } from "./lib/faq-content";
 import { WORKER_URL } from "./lib/worker-url";
 import { deadlineState, formatDay, todayIso } from "./lib/erasmus";
@@ -15,24 +18,6 @@ import { universityShort } from "./lib/placement";
 
 /** "20967" → "20.967", the same in the build and the browser. */
 const groupDigits = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-
-/** Every section of the page shares this frame, so widths and spacing never vary. */
-function Section({ id, title, text, children, className = "" }) {
-  const t = useT();
-  return (
-    <section id={id} className={`scroll-mt-24 px-6 py-16 md:px-12 md:py-24 ${className}`}>
-      <div className="mx-auto max-w-7xl">
-        {title && (
-          <div className="mb-10 max-w-2xl md:mb-12">
-            <h2 className="font-display text-3xl font-bold leading-tight text-navy-900 md:text-4xl">{t(title)}</h2>
-            {text && <p className="mt-3 text-base leading-relaxed text-gray-600 md:text-lg">{t(text)}</p>}
-          </div>
-        )}
-        {children}
-      </div>
-    </section>
-  );
-}
 
 /** A short list with a title and a "see all" link; both live lists use it. */
 function Feed({ title, allHref, allLabel, rows, empty }) {
@@ -151,9 +136,9 @@ export default function HomeClient({ latest = [], stats = null }) {
   return (
     <div className="bg-cream-50">
       {/* What this is, and the one thing most people came for: finding a material */}
-      <section className="border-b border-gray-200/80 px-6 pb-16 pt-14 md:px-12 md:pb-24 md:pt-24">
-        <div className="mx-auto max-w-7xl">
-          <div className="max-w-3xl">
+      <section className="border-b border-gray-200/80 px-6 pb-16 pt-14 md:px-12 md:pb-24 md:pt-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2 lg:gap-16">
+          <div>
             <h1 className="page-title">{t("Gjithçka për studimet në Kosovë, në një vend.")}</h1>
             <p className="mt-6 max-w-2xl text-lg leading-8 text-gray-600 md:text-xl md:leading-9">
               {t(
@@ -164,7 +149,7 @@ export default function HomeClient({ latest = [], stats = null }) {
               <label className="relative flex-1">
                 <span className="sr-only">{t("Kërko materiale")}</span>
                 <Search
-                  className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400"
                   aria-hidden
                 />
                 <input
@@ -172,10 +157,10 @@ export default function HomeClient({ latest = [], stats = null }) {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("Kërko lëndë ose material")}
-                  className="input-srh min-h-[56px] pl-12"
+                  className="input-srh min-h-[56px] pl-11"
                 />
               </label>
-              <button type="submit" className="btn-primary min-h-[56px] px-6" aria-label={t("Kërko")}>
+              <button type="submit" className="btn-primary min-h-[56px] px-4 sm:px-6" aria-label={t("Kërko")}>
                 <span className="hidden sm:inline">{t("Kërko")}</span>
                 <ArrowRight className="h-5 w-5" aria-hidden />
               </button>
@@ -187,6 +172,7 @@ export default function HomeClient({ latest = [], stats = null }) {
               {t("Faqe komunitare, jo e lidhur zyrtarisht me asnjë universitet.")}
             </p>
           </div>
+          <Photo photo={PHOTOS.library} priority />
         </div>
       </section>
 
@@ -269,8 +255,33 @@ export default function HomeClient({ latest = [], stats = null }) {
         </div>
       </Section>
 
-      <Section title="Pyetje të shpeshta" className="pt-0 md:pt-0">
-        <div className="max-w-3xl">
+      {/* Questions: heading on the left, answers on the right, like the sections above */}
+      <Section className="pt-0 md:pt-0">
+        <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-12">
+          <div>
+            <h2 className="font-display text-3xl font-bold leading-tight text-navy-900 md:text-4xl">
+              {t("Pyetje të shpeshta")}
+            </h2>
+            <p className="mt-3 max-w-sm leading-relaxed text-gray-600">
+              {t("Nuk e gjete përgjigjen? Na shkruaj, ose pyet në grupin në Viber.")}
+            </p>
+            <div className="mt-6 flex flex-col items-start gap-3">
+              <Link
+                href="/rreth-nesh/pyetje-te-shpeshta"
+                className="inline-flex items-center gap-2 font-bold text-burgundy-600 hover:underline"
+              >
+                {t("Të gjitha pyetjet")}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+              <Link
+                href="/informacione#kontakt"
+                className="inline-flex items-center gap-2 font-bold text-burgundy-600 hover:underline"
+              >
+                {t("Na shkruaj")}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+          </div>
           <div className="divide-y divide-gray-200 border-y border-gray-200">
             {FAQ_TEASER.map((item) => (
               <details key={item.question} className="group py-5">
@@ -285,13 +296,6 @@ export default function HomeClient({ latest = [], stats = null }) {
               </details>
             ))}
           </div>
-          <Link
-            href="/rreth-nesh/pyetje-te-shpeshta"
-            className="mt-6 inline-flex items-center gap-2 font-bold text-burgundy-600 hover:underline"
-          >
-            {t("Të gjitha pyetjet")}
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
         </div>
       </Section>
     </div>

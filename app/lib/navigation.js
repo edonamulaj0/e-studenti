@@ -122,12 +122,16 @@ export const ACCOUNT_LINKS = [
   { href: "/llogaria/moderim", label: "Moderimi", moderator: true },
 ];
 
-/** Whether the page at `pathname` belongs to this group (it lights up in the bar). */
+/**
+ * Whether the page at `pathname` belongs to this group (it lights up in the bar).
+ * A link with a query, like Provime pranuese (/materialet?type=…), is a filtered
+ * view of another group's page, so it does not claim that page.
+ */
 export function groupIsActive(group, pathname) {
   if (!pathname || pathname === "/") return false;
   return group.links.some((link) => {
-    if (link.external) return false;
-    const path = link.href.split(/[?#]/)[0];
+    if (link.external || link.href.includes("?")) return false;
+    const path = link.href.split("#")[0];
     return pathname === path || pathname.startsWith(`${path}/`);
   });
 }
