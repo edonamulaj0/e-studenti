@@ -2,6 +2,7 @@ import "./globals.css";
 import { Montserrat, Playfair_Display } from "next/font/google";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import SiteChrome from "./components/SiteChrome";
 import PreferencesProvider, { PREFERENCES_SCRIPT } from "./components/Preferences";
 import CompareProvider, { CompareStrip } from "./components/CompareProvider";
 import { WORKER_URL } from "./lib/worker-url";
@@ -82,15 +83,19 @@ export default function RootLayout({ children }) {
         </a>
         <PreferencesProvider>
         <CompareProvider>
-        <Navbar />
-        <CompareStrip />
+        <SiteChrome>
+          <Navbar />
+          <CompareStrip />
+        </SiteChrome>
         {/* flex-1: short pages end at the bottom of the viewport instead of
             being padded to a full screen, so the footer no longer forces a scrollbar */}
         <main id="main" tabIndex={-1} className="flex-1 outline-hidden">
           {children}
         </main>
         </CompareProvider>
-        <Footer />
+        <SiteChrome>
+          <Footer />
+        </SiteChrome>
         </PreferencesProvider>
       </body>
     </html>

@@ -161,6 +161,20 @@ const translations = {
   "Titulli duhet të jetë 5–300 karaktere.": "The title must be 5–300 characters.",
   "Kjo thirrje është shtuar tashmë. Gjeni dhe ndryshoni atë ekzistuese.": "This call has already been added. Find and edit the existing one.",
   "Thirrja nuk u gjet.": "The call was not found.",
+  "Seksionet e moderimit": "Moderation sections",
+  "Kthehu te faqja": "Back to the site",
+  "Seksionet": "Sections",
+  "Rifresko": "Refresh",
+  "Radha e punës": "Work queue",
+  "Cilësia": "Quality",
+  "Ngarkimet e reja që presin aprovim para se të publikohen.": "New uploads waiting for approval before they are published.",
+  "Materialet e raportuara nga studentët, të renditura sipas sa persona i raportuan.": "Materials reported by students, sorted by how many people reported them.",
+  "Lidhjet e dërguara nga studentët që presin shqyrtim.": "Links sent by students that are waiting for review.",
+  "Thirrjet e gjetura nga kontrolli i përditshëm dhe ato që shtoni vetë.": "Calls found by the daily check and the ones you add yourself.",
+  "Mesazhet nga formulari i kontaktit.": "Messages from the contact form.",
+  "Të gjitha materialet e platformës.": "All materials on the platform.",
+  "Faqja e mëparshme": "Previous page",
+  "Faqja tjetër": "Next page",
 };
 
 export default translations;

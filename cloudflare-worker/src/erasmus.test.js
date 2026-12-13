@@ -116,7 +116,7 @@ describe("storing a sync run", () => {
 });
 
 describe("the public Erasmus list", () => {
-  it("shows published calls only, recent ones, with the Mundus catalogue", async () => {
+  it("shows published calls from the past two years, expired ones included, with the Mundus catalogue", async () => {
     const { db, env } = setup();
     db.raw.exec(`
       INSERT INTO erasmus_calls (fingerprint, source, university, title, url, status, published_on, deadline) VALUES
@@ -124,7 +124,8 @@ describe("the public Erasmus list", () => {
         ('b', 'umib', 'universiteti-isa-boletini-mitrovice', 'Draft call', 'https://umib.net/b', 'draft', date('now', '-5 days'), NULL),
         ('c', 'umib', 'universiteti-isa-boletini-mitrovice', 'Dismissed', 'https://umib.net/c', 'dismissed', date('now', '-5 days'), NULL),
         ('d', 'umib', 'universiteti-isa-boletini-mitrovice', 'Long closed', 'https://umib.net/d', 'published', date('now', '-200 days'), date('now', '-100 days')),
-        ('e', 'manual', 'universiteti-i-prishtines-hasan-prishtina', 'Recently closed', 'https://uni-pr.edu/e', 'published', date('now', '-40 days'), date('now', '-3 days'));
+        ('e', 'manual', 'universiteti-i-prishtines-hasan-prishtina', 'Recently closed', 'https://uni-pr.edu/e', 'published', date('now', '-40 days'), date('now', '-3 days')),
+        ('f', 'umib', 'universiteti-isa-boletini-mitrovice', 'Three years old', 'https://umib.net/f', 'published', date('now', '-1100 days'), date('now', '-1000 days'));
       INSERT INTO erasmus_programmes (project_id, name, acronym, site_url, seen_at) VALUES ('101', 'Master of Water', 'WATER', 'https://water.eu/', '2026-11-02 05:00:00');
       INSERT INTO erasmus_sync (source, last_ok_at) VALUES ('umib', '2026-11-10 05:00:00'), ('mundus', '2026-11-02 05:00:00');
     `);
@@ -132,7 +133,7 @@ describe("the public Erasmus list", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("public, max-age=300");
     const data = await res.json();
-    expect(data.calls.map((c) => c.title)).toEqual(["Open call", "Recently closed"]);
+    expect(data.calls.map((c) => c.title)).toEqual(["Open call", "Recently closed", "Long closed"]);
     expect(Object.keys(data.calls[0])).not.toContain("status");
     expect(Object.keys(data.calls[0])).not.toContain("moderator_id");
     expect(data.programmes).toEqual([{ project_id: "101", name: "Master of Water", acronym: "WATER", site_url: "https://water.eu/" }]);

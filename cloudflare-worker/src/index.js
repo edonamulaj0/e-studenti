@@ -4511,8 +4511,8 @@ const ERASMUS_CALL_COLUMNS =
   "id, university, title, url, host, country, published_on, deadline, note, source, status, created_at, reviewed_at";
 
 /**
- * The public Erasmus page: published calls from the past year, closed ones
- * included for two months so students see what each university offers, the
+ * The public Erasmus page: published calls from the past two years, expired
+ * ones included so students see what each university usually offers, the
  * Erasmus Mundus catalogue, and when each was last read.
  */
 async function handleErasmus(env) {
@@ -4522,8 +4522,7 @@ async function handleErasmus(env) {
       `SELECT id, university, title, url, host, country, published_on, deadline, note
        FROM erasmus_calls
        WHERE status = 'published'
-         AND (deadline IS NULL OR deadline >= date('now', '-60 days'))
-         AND COALESCE(published_on, substr(created_at, 1, 10)) >= date('now', '-365 days')
+         AND COALESCE(published_on, substr(created_at, 1, 10)) >= date('now', '-730 days')
        ORDER BY COALESCE(published_on, substr(created_at, 1, 10)) DESC, id DESC
        LIMIT 300`
     ).all(),

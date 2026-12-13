@@ -42,6 +42,8 @@ import { getFacultyName } from "../../lib/material-options";
 import { universityShort } from "../../lib/placement";
 import { getResourceCategoryLabel } from "../../lib/resource-options";
 import { useT } from "../../components/Preferences";
+import AdminShell from "./AdminShell";
+import { BTN, INPUT, Badge, Card, EmptyState, LoadingRows, Meta, Notice, joinMeta } from "./admin-ui";
 
 function formatDate(dateStr) {
   if (!dateStr) return "—";
@@ -73,6 +75,9 @@ function ModerimPage() {
     return "raportet";
   });
   const [ready, setReady] = useState(false);
+  const [me, setMe] = useState(null);
+  // Bumped by "Rifresko" so a panel that loads its own data starts again.
+  const [panelKey, setPanelKey] = useState(0);
   const [globalError, setGlobalError] = useState("");
 
   // ── Reports ────────────────────────────────────────────────────────────
@@ -380,6 +385,8 @@ function ModerimPage() {
   const openTab = (next) => {
     if (next === tab) return;
     setTab(next);
+    // Keep the section in the address, so a reload or a shared link opens it.
+    window.history.replaceState(null, "", next === "raportet" ? window.location.pathname : `?tab=${next}`);
     if (ready) loadTab(next, page);
   };
 
@@ -396,6 +403,7 @@ function ModerimPage() {
       if (cancelled) return;
       if (!user) { router.push("/llogaria/hyr"); return; }
       if (!user.is_moderator) { router.push("/"); return; }
+      setMe(user);
       setReady(true);
       loadTab(initialTab, 1);
       if (initialTab !== "pritje") loadPending();
@@ -490,557 +498,111 @@ function ModerimPage() {
     ? subjects.filter((s) => matchesSearch(subjectFilter, s.name))
     : subjects;
 
-  // ── Tab pill styles ────────────────────────────────────────────────────
-  const tabCls = (name) =>
-    `inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition-colors ${
-      tab === name
-        ? "bg-ink text-white shadow-sm"
-        : "text-gray-500 hover:bg-gray-100"
-    }`;
+  // ── Sections, grouped by purpose ───────────────────────────────────────
+  const groups = [
+    {
+      label: "Radha e punës",
+      items: [
+        { key: "pritje", label: "Në pritje", icon: PackageCheck, count: pending.length, attention: true, description: "Ngarkimet e reja që presin aprovim para se të publikohen." },
+        { key: "raportet", label: "Raportet", icon: ShieldAlert, count: reportGroups.length, attention: true, description: "Materialet e raportuara nga studentët, të renditura sipas sa persona i raportuan." },
+        { key: "burime", label: "Burime", icon: Link2, count: resourceLinks.length, attention: true, description: "Lidhjet e dërguara nga studentët që presin shqyrtim." },
+        { key: "erasmus", label: "Erasmus", icon: Globe, count: erasmusDrafts, attention: true, description: "Thirrjet e gjetura nga kontrolli i përditshëm dhe ato që shtoni vetë." },
+        { key: "mesazhe", label: "Mesazhe", icon: Mail, count: messagesTotal, description: "Mesazhet nga formulari i kontaktit." },
+      ],
+    },
+    {
+      label: "Përmbajtja",
+      items: [
+        { key: "materialet", label: "Materialet", icon: Layers, count: materialsTotal, description: "Të gjitha materialet e platformës." },
+        { key: "lendet", label: "Lëndët", icon: BookOpen, description: "Lëndët shkruhen me dorë, kështu që e njëjta lëndë mund të ketë disa shkrime. Riemërto një lëndë për të bashkuar të gjitha shkrimet e saj nën një emër." },
+        { key: "kategorite", label: "Kategoritë", icon: Tags },
+      ],
+    },
+    {
+      label: "Cilësia",
+      items: [
+        { key: "kerkimet", label: "Kërkimet", icon: SearchX },
+        { key: "vleresimet", label: "Vlerësimet", icon: ThumbsDown },
+      ],
+    },
+    {
+      label: "Llogaria",
+      items: [{ key: "siguria", label: "Siguria", icon: Fingerprint }],
+    },
+  ];
+
+  const PANEL_TABS = ["kategorite", "siguria", "kerkimet", "erasmus", "vleresimet"];
+  const refreshing =
+    (tab === "pritje" && pendingLoading) ||
+    (tab === "raportet" && reportsLoading) ||
+    (tab === "burime" && resourceLinksLoading) ||
+    (tab === "mesazhe" && messagesLoading) ||
+    (tab === "materialet" && materialsLoading) ||
+    (tab === "lendet" && subjectsLoading);
+  const refresh = () => {
+    if (PANEL_TABS.includes(tab)) setPanelKey((k) => k + 1);
+    else loadTab(tab, page);
+  };
 
   return (
-    <div className="bg-srh-paper px-4 py-12">
-      <div className="container mx-auto max-w-5xl">
+    <AdminShell groups={groups} active={tab} onSelect={openTab} user={me} onRefresh={ready ? refresh : null} refreshing={refreshing}>
+      {globalError && <Notice>{t(globalError)}</Notice>}
 
-        {/* Header */}
-        <header className="mb-8">
-          <p className="page-kicker mb-3">{t("Moderim")}</p>
-          <h1 className="font-display text-4xl font-bold text-navy-900 md:text-5xl">
-            {t("Paneli i moderimit")}
-          </h1>
-          <p className="mt-2 text-gray-600">
-            {t("Shiko dhe menaxho raportet dhe të gjitha materialet e platformës.")}
-          </p>
-        </header>
-
-        {/* Tabs */}
-        <div className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-gray-200 bg-surface p-1.5">
-          <button type="button" onClick={() => openTab("pritje")} className={tabCls("pritje")}>
-            <PackageCheck className="h-4 w-4" />
-            {t("Në pritje")}
-            {pending.length > 0 && (
-              <span className="rounded-full bg-warning-amber/20 px-1.5 py-0.5 text-xs font-bold text-warning-text">
-                {pending.length}
-              </span>
-            )}
-          </button>
-          <button type="button" onClick={() => openTab("raportet")} className={tabCls("raportet")}>
-            <ShieldAlert className="h-4 w-4" />
-            {t("Raportet")}
-            {reportGroups.length > 0 && (
-              <span className="rounded-full bg-warning-amber/20 px-1.5 py-0.5 text-xs font-bold text-warning-text">
-                {reportGroups.length}
-              </span>
-            )}
-          </button>
-          <button type="button" onClick={() => openTab("materialet")} className={tabCls("materialet")}>
-            <Layers className="h-4 w-4" />
-            {t("Materialet")}
-            {materialsTotal > 0 && (
-              <span className="rounded-full bg-navy-100 px-1.5 py-0.5 text-xs font-bold text-navy-700">
-                {materialsTotal}
-              </span>
-            )}
-          </button>
-          <button type="button" onClick={() => openTab("mesazhe")} className={tabCls("mesazhe")}>
-            <Mail className="h-4 w-4" />
-            {t("Mesazhe")}
-            {messagesTotal > 0 && (
-              <span className="rounded-full bg-navy-100 px-1.5 py-0.5 text-xs font-bold text-navy-700">
-                {messagesTotal}
-              </span>
-            )}
-          </button>
-          <button type="button" onClick={() => openTab("lendet")} className={tabCls("lendet")}>
-            <BookOpen className="h-4 w-4" />
-            {t("Lëndët")}
-          </button>
-          <button type="button" onClick={() => openTab("kategorite")} className={tabCls("kategorite")}>
-            <Tags className="h-4 w-4" />
-            {t("Kategoritë")}
-          </button>
-          <button type="button" onClick={() => openTab("kerkimet")} className={tabCls("kerkimet")}>
-            <SearchX className="h-4 w-4" />
-            {t("Kërkimet")}
-          </button>
-          <button type="button" onClick={() => openTab("vleresimet")} className={tabCls("vleresimet")}>
-            <ThumbsDown className="h-4 w-4" />
-            {t("Vlerësimet")}
-          </button>
-          <button type="button" onClick={() => openTab("erasmus")} className={tabCls("erasmus")}>
-            <Globe className="h-4 w-4" />
-            {t("Erasmus")}
-            {erasmusDrafts > 0 && (
-              <span className="rounded-full bg-warning-amber/20 px-1.5 py-0.5 text-xs font-bold text-warning-text">
-                {erasmusDrafts}
-              </span>
-            )}
-          </button>
-          <button type="button" onClick={() => openTab("siguria")} className={tabCls("siguria")}>
-            <Fingerprint className="h-4 w-4" />
-            {t("Siguria")}
-          </button>
-          <button type="button" onClick={() => openTab("burime")} className={tabCls("burime")}>
-            <Link2 className="h-4 w-4" />
-            {t("Burime")}
-            {resourceLinks.length > 0 && tab !== "burime" && (
-              <span className="rounded-full bg-warning-amber/20 px-1.5 py-0.5 text-xs font-bold text-warning-text">
-                {resourceLinks.length}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Global error */}
-        {globalError && (
-          <div className="mb-6 rounded-2xl border border-burgundy-600/20 bg-burgundy-50 p-4 text-sm font-semibold text-burgundy-600">
-            {t(globalError)}
-          </div>
-        )}
-
-        {/* ── REPORTS TAB ───────────────────────────────────────────── */}
-        {tab === "raportet" && (
-          <>
-            {reportsLoading ? (
-              <div className="grid gap-4">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-36 animate-pulse rounded-2xl bg-surface" />
-                ))}
-              </div>
-            ) : reports.length === 0 ? (
-              <div className="rounded-2xl border border-gray-200 bg-surface p-10 text-center">
-                <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-success-text" />
-                <h2 className="text-xl font-bold text-navy-900">{t("Asnjë raport i hapur")}</h2>
-                <p className="mt-2 text-gray-500">{t("Të gjitha raportet janë trajtuar.")}</p>
-              </div>
-            ) : (
-              <div className="grid gap-4">
-                {reportGroups.map((group) => {
-                  const first = group.first;
-                  const people = first.open_reports;
-                  const flagged = people >= flagThreshold;
-                  const busy = group.items.some((r) => resolving === r.id);
-                  return (
-                    <article
-                      key={group.material_id}
-                      className={`rounded-2xl border bg-surface p-5 shadow-sm ${
-                        flagged ? "border-burgundy-600/50 ring-1 ring-burgundy-600/20" : "border-warning-amber/30"
-                      }`}
-                    >
-                      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                        <div className="min-w-0 flex-1">
-                          <div className="mb-3 flex flex-wrap items-center gap-2">
-                            {flagged ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-burgundy-600 px-2.5 py-1 text-xs font-bold text-white">
-                                <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
-                                {t("{n} persona e kanë raportuar", { n: people })}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-amber/20 px-2.5 py-1 text-xs font-bold text-warning-text">
-                                <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
-                                {people === 1
-                                  ? t("1 person · pragu është {m}", { m: flagThreshold })
-                                  : t("{n} persona · pragu është {m}", { n: people, m: flagThreshold })}
-                              </span>
-                            )}
-                            {first.material_status !== "approved" && (
-                              <span className="rounded-full bg-navy-100 px-2.5 py-1 text-xs font-bold text-navy-800">
-                                {t("Nuk është i publikuar")}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="mb-3 flex items-start gap-3">
-                            <FileText className="mt-0.5 h-5 w-5 shrink-0 text-navy-700" aria-hidden />
-                            <div className="min-w-0">
-                              <p className="font-bold leading-snug text-navy-900">{first.material_title}</p>
-                              <p className="mt-0.5 text-sm text-gray-600">
-                                {universityShort(first.material_university)} · {getFacultyName(first.material_faculty)} · {first.material_subject}
-                              </p>
-                              {first.material_url && (
-                                <a
-                                  href={first.material_status === "approved" ? safeHref(first.material_url) : materialViewUrl(first.material_id)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-burgundy-600 hover:underline"
-                                >
-                                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                                  {t("Hap materialin")}
-                                </a>
-                              )}
-                            </div>
-                          </div>
-
-                          <ul className="divide-y divide-gray-100 rounded-xl border border-gray-100 text-sm">
-                            {group.items.map((report) => (
-                              <li key={report.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-2">
-                                <span className="font-semibold text-navy-900">{t(report.reason)}</span>
-                                <span className="text-xs text-gray-600">
-                                  {report.reporter_email
-                                    ? `${report.reporter_name || ""} ${report.reporter_surname || ""}`.trim() ||
-                                      report.reporter_email
-                                    : t("Anonim")}{" "}
-                                  · {formatDate(report.created_at)}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        <div className="flex shrink-0 flex-wrap gap-2 md:w-48 md:flex-col">
-                          {first.material_status === "approved" && (
-                            <button
-                              type="button"
-                              onClick={() => unpublish(group.material_id)}
-                              disabled={unpublishingId === group.material_id}
-                              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-burgundy-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-burgundy-700 disabled:opacity-50 md:flex-none"
-                            >
-                              <EyeOff className="h-4 w-4" aria-hidden />
-                              {t("Hiq nga publikimi")}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => resolveMaterialReports(group.items, "resolve")}
-                            disabled={busy}
-                            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-success-green px-4 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50 md:flex-none"
-                          >
-                            <CheckCircle2 className="h-4 w-4" aria-hidden />
-                            {t("Zgjidh")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => resolveMaterialReports(group.items, "dismiss")}
-                            disabled={busy}
-                            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm font-bold text-gray-600 hover:border-gray-400 disabled:opacity-50 md:flex-none"
-                          >
-                            <XCircle className="h-4 w-4" aria-hidden />
-                            {t("Largo")}
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        )}
-
-        {/* ── SUBJECTS TAB ──────────────────────────────────────────── */}
-        {tab === "kategorite" && <RetypePanel />}
-
-        {tab === "siguria" && <PasskeysPanel />}
-
-        {tab === "kerkimet" && <SearchMissesPanel />}
-        {tab === "erasmus" && <ErasmusPanel onCountChange={setErasmusDrafts} />}
-
-        {tab === "vleresimet" && <LowRatedPanel />}
-
-        {tab === "lendet" && (
-          <>
-            <p className="mb-3 text-sm text-gray-600">
-              {t("Lëndët shkruhen me dorë, kështu që e njëjta lëndë mund të ketë disa shkrime. Riemërto një lëndë për të bashkuar të gjitha shkrimet e saj nën një emër.")}
-            </p>
-            <div className="relative mb-4">
-              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden />
-              <input
-                type="text"
-                value={subjectFilter}
-                onChange={(e) => setSubjectFilter(e.target.value)}
-                aria-label={t("Kërko lëndë")}
-                placeholder={t("Kërko lëndë…")}
-                className="input-srh pl-11"
-              />
-            </div>
-            {subjectsLoading ? (
-              <div className="h-40 animate-pulse rounded-2xl bg-surface" />
-            ) : (
-              <ul className="grid gap-2">
-                {shownSubjects.map((subject) => {
-                  const id = `${subject.university}|${subject.faculty}|${subject.key}`;
-                  const editing = renaming === id;
-                  return (
-                    <li key={id} className="rounded-2xl border border-gray-200 bg-surface p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-bold text-navy-900">
-                            {subject.name}{" "}
-                            <span className="font-normal text-gray-600">
-                              · {universityShort(subject.university)} · {getFacultyName(subject.faculty)} · {subject.count}
-                            </span>
-                          </p>
-                          {subject.variants.length > 1 && (
-                            <p className="mt-0.5 text-xs text-warning-text">
-                              {t("Shkrime: {list}", { list: subject.variants.map((v) => `${v.name} (${v.count})`).join(", ") })}
-                            </p>
-                          )}
-                        </div>
-                        {!editing && (
-                          <button
-                            type="button"
-                            onClick={() => { setRenaming(id); setRenameTo(subject.name); }}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 border-navy-900 px-3 py-2 text-sm font-bold text-navy-900 hover:bg-ink hover:text-white"
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden />
-                            {t("Riemërto")}
-                          </button>
-                        )}
-                      </div>
-                      {editing && (
-                        <form
-                          className="mt-3 flex flex-col gap-2 sm:flex-row"
-                          onSubmit={(e) => { e.preventDefault(); renameSubject(subject); }}
-                        >
-                          <input
-                            value={renameTo}
-                            onChange={(e) => setRenameTo(e.target.value)}
-                            aria-label={t("Emri i ri për {name}", { name: subject.name })}
-                            maxLength={200}
-                            className="input-srh min-h-[40px] flex-1 text-sm"
-                          />
-                          <button type="submit" className="btn-primary min-h-[40px] px-4 py-2 text-sm">{t("Ruaj")}</button>
-                          <button
-                            type="button"
-                            onClick={() => setRenaming(null)}
-                            className="btn-outline min-h-[40px] px-4 py-2 text-sm"
-                          >
-                            {t("Anulo")}
-                          </button>
-                        </form>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </>
-        )}
-
-        {/* ── MATERIALS TAB ─────────────────────────────────────────── */}
-        {tab === "materialet" && (
-          <>
-            {/* Search */}
-            <div className="relative mb-4">
-              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t("Kërko sipas titullit, lëndës, ose email-it...")}
-                className="input-srh pl-11"
-              />
-            </div>
-
-            {materialsLoading ? (
-              <div className="grid gap-3">
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="h-24 animate-pulse rounded-2xl bg-surface" />
-                ))}
-              </div>
-            ) : filtered.length === 0 ? (
-              <div className="rounded-2xl border border-gray-200 bg-surface p-10 text-center">
-                <FileText className="mx-auto mb-4 h-12 w-12 text-gray-300" />
-                <h2 className="text-xl font-bold text-navy-900">
-                  {search ? t("Asnjë rezultat") : t("Nuk ka materiale")}
-                </h2>
-                <p className="mt-2 text-gray-500">
-                  {search ? t("Provoni me terma të tjerë.") : t("Platforma nuk ka materiale ende.")}
-                </p>
-              </div>
-            ) : (
-              <div className="grid gap-3">
-                {filtered.map((m) => (
-                  <article
-                    key={m.id}
-                    className="rounded-2xl border border-gray-200 bg-surface p-4 shadow-sm md:p-5"
-                  >
-                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                      {/* Info */}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-lg bg-navy-100/60 px-2 py-0.5 text-xs font-bold text-navy-700">
-                            #{m.id}
-                          </span>
-                          <span className="text-xs font-semibold uppercase tracking-widest text-gray-500">
-                            {t(m.type)}
-                          </span>
-                        </div>
-                        <p className="mt-1 truncate font-bold text-navy-900">{m.title}</p>
-                        <p className="mt-0.5 text-sm text-gray-500">
-                          {universityShort(m.university)} · {getFacultyName(m.faculty)}
-                          {m.subject && m.subject !== "//" ? ` · ${m.subject}` : ""}
-                        </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-500">
-                          {m.pending_owner_email ? (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-warning-amber/15 px-2 py-0.5 font-semibold text-warning-text">
-                              {t("Në pritje — {email}", { email: m.pending_owner_email })}
-                            </span>
-                          ) : (
-                            <>
-                              <span>
-                                {`${m.uploader_name || ""} ${m.uploader_surname || ""}`.trim() ||
-                                  m.uploader_email ||
-                                  t("Pa emër")}
-                              </span>
-                              {m.uploader_email && (
-                                <span className="text-gray-300">·</span>
-                              )}
-                              {m.uploader_email && (
-                                <span>{m.uploader_email}</span>
-                              )}
-                            </>
-                          )}
-                          <span className="text-gray-300">·</span>
-                          <span>{formatDate(m.created_at)}</span>
-                          {m.r2_url && (
-                            <>
-                              <span className="text-gray-300">·</span>
-                              <a
-                                href={m.status === "approved" ? safeHref(m.r2_url) : materialViewUrl(m.id)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-burgundy-600 hover:underline"
-                              >
-                                <ExternalLink className="h-3 w-3" />
-                                {t("Hap")}
-                              </a>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Actions */}
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        {m.uploader_id && !m.pending_owner_email && (
-                          <button
-                            type="button"
-                            onClick={() => setTrust(m.uploader_id, !m.uploader_trust_revoked)}
-                            title={
-                              m.uploader_trust_revoked
-                                ? t("Ky përdorues ka humbur besimin: çdo ngarkim shqyrtohet. Kliko për ta rikthyer.")
-                                : t("Ngarkime të miratuara: {n}. Kliko për të hequr besimin.", { n: m.uploader_approved ?? 0 })
-                            }
-                            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 px-3 py-2 text-sm font-bold ${
-                              m.uploader_trust_revoked
-                                ? "border-burgundy-600/40 text-burgundy-600 hover:bg-burgundy-50"
-                                : "border-gray-200 text-gray-600 hover:border-gray-400"
-                            }`}
-                          >
-                            {m.uploader_trust_revoked ? (
-                              <ShieldOff className="h-3.5 w-3.5" aria-hidden />
-                            ) : (
-                              <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
-                            )}
-                            {m.uploader_trust_revoked ? t("Pa besim") : t("Hiq besimin")}
-                          </button>
-                        )}
-                        {confirmDeleteId === m.id ? (
-                          <>
-                            <span className="text-sm font-semibold text-gray-600">{t("Jeni i sigurt?")}</span>
-                            <button
-                              type="button"
-                              onClick={() => deleteMaterial(m.id)}
-                              disabled={deletingId === m.id}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-burgundy-600 px-3 py-2 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
-                            >
-                              {deletingId === m.id ? t("Duke fshirë...") : t("Po, fshi")}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 border-gray-200 px-3 py-2 text-sm font-bold text-gray-600 hover:border-gray-400"
-                            >
-                              {t("Anulo")}
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <Link
-                              href={`/llogaria/ndrysho?id=${m.id}&from=moderim`}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 border-navy-900 px-3 py-2 text-sm font-bold text-navy-900 hover:bg-ink hover:text-white"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                              {t("Ndrysho")}
-                            </Link>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(m.id)}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 border-burgundy-600/40 px-3 py-2 text-sm font-bold text-burgundy-600 hover:bg-burgundy-600 hover:text-white"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              {t("Fshi")}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-
-            {/* Pagination */}
-            {!search && totalPages > 1 && (
-              <div className="mt-6 flex items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => goToPage(Math.max(1, page - 1))}
-                  disabled={page === 1 || materialsLoading}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-gray-200 font-bold text-gray-600 hover:border-gray-400 disabled:opacity-40"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <span className="text-sm font-semibold text-gray-600">
-                  {t("Faqja {page} nga {total}", { page, total: totalPages })}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => goToPage(Math.min(totalPages, page + 1))}
-                  disabled={page === totalPages || materialsLoading}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-gray-200 font-bold text-gray-600 hover:border-gray-400 disabled:opacity-40"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-          </>
-        )}
-
-        {/* ── REVIEW QUEUE TAB ───────────────────────────────────────── */}
-        {tab === "pritje" && (
-          <>
-            {pendingLoading ? (
-              <div className="grid gap-4">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-36 animate-pulse rounded-2xl bg-surface" />
-                ))}
-              </div>
+      {!ready ? (
+        <LoadingRows count={3} />
+      ) : (
+        <>
+          {/* ── REVIEW QUEUE ───────────────────────────────────────────── */}
+          {tab === "pritje" &&
+            (pendingLoading ? (
+              <LoadingRows />
             ) : pending.length === 0 ? (
-              <div className="rounded-2xl border border-gray-200 bg-surface p-10 text-center">
-                <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-success-text" />
-                <h2 className="text-xl font-bold text-navy-900">{t("Asnjë material në pritje")}</h2>
-                <p className="mt-2 text-gray-500">{t("Të gjitha ngarkimet janë shqyrtuar.")}</p>
-              </div>
+              <EmptyState icon={CheckCircle2} title={t("Asnjë material në pritje")} text={t("Të gjitha ngarkimet janë shqyrtuar.")} />
             ) : (
-              <div className="grid gap-4">
+              <div className="grid gap-3">
                 {pending.map((item) => {
                   const reason = pendingReasons[item.id] || "";
                   const busy = reviewingId === item.id;
                   return (
-                    <article
+                    <Card
                       key={item.id}
-                      className="rounded-2xl border border-warning-amber/30 bg-surface p-6 shadow-sm"
+                      tone="warning"
+                      aside={
+                        <>
+                          <label className="sr-only" htmlFor={`reject-reason-${item.id}`}>
+                            {t("Arsyeja e refuzimit për {title}", { title: item.title })}
+                          </label>
+                          <input
+                            id={`reject-reason-${item.id}`}
+                            value={reason}
+                            maxLength={300}
+                            onChange={(e) => setPendingReasons((current) => ({ ...current, [item.id]: e.target.value }))}
+                            placeholder={t("Arsyeja e refuzimit (e nevojshme për të refuzuar)")}
+                            className={`${INPUT} w-full max-w-md`}
+                          />
+                        </>
+                      }
+                      actions={
+                        <>
+                          <button type="button" disabled={busy || reason.trim().length < 5} onClick={() => reviewMaterial(item.id, "reject")} className={BTN.dangerOutline}>
+                            <XCircle className="h-4 w-4" aria-hidden />
+                            {t("Refuzo")}
+                          </button>
+                          <button type="button" disabled={busy} onClick={() => reviewMaterial(item.id, "approve")} className={BTN.success}>
+                            <CheckCircle2 className="h-4 w-4" aria-hidden />
+                            {t("Aprovo")}
+                          </button>
+                        </>
+                      }
                     >
-                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-500">
-                        #{item.id} · {formatDate(item.created_at)} ·{" "}
-                        {item.file_type?.toUpperCase()}
+                      <Meta>
+                        #{item.id} · {formatDate(item.created_at)} · {item.file_type?.toUpperCase()}
+                      </Meta>
+                      <h2 className="font-sans mt-1 font-bold leading-snug text-navy-900">{item.title}</h2>
+                      <p className="mt-1 text-sm text-gray-600">
+                        {joinMeta(universityShort(item.university), getFacultyName(item.faculty), item.subject, t(item.type))}
                       </p>
-                      <h2 className="mt-1 font-bold leading-snug text-navy-900">{item.title}</h2>
-                      <p className="mt-1 text-sm text-gray-500">
-                        {universityShort(item.university)} · {getFacultyName(item.faculty)} · {item.subject} · {t(item.type)}
-                      </p>
-                      <p className="mt-1 text-sm text-gray-500">
+                      <p className="mt-1 text-sm text-gray-600">
                         {t("Ngarkuar nga {name}", { name: `${item.uploader_name || ""} ${item.uploader_surname || ""}`.trim() || "—" })}
                         {item.uploader_email ? ` (${item.uploader_email})` : ""}
                         {item.is_anonymous ? t(" · postim anonim") : ""}
@@ -1049,240 +611,440 @@ function ModerimPage() {
                         href={materialViewUrl(item.id)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-burgundy-600 hover:underline"
+                        className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-burgundy-600 hover:underline"
                       >
-                        <ExternalLink className="h-4 w-4" />
+                        <ExternalLink className="h-4 w-4" aria-hidden />
                         {t("Hap skedarin")}
                       </a>
-                      <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center">
-                        <label className="sr-only" htmlFor={`reject-reason-${item.id}`}>
-                          {t("Arsyeja e refuzimit për {title}", { title: item.title })}
-                        </label>
-                        <input
-                          id={`reject-reason-${item.id}`}
-                          value={reason}
-                          maxLength={300}
-                          onChange={(e) =>
-                            setPendingReasons((current) => ({ ...current, [item.id]: e.target.value }))
-                          }
-                          placeholder={t("Arsyeja e refuzimit (e nevojshme për të refuzuar)")}
-                          className="input-srh min-h-[44px] flex-1 text-sm"
-                        />
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => reviewMaterial(item.id, "approve")}
-                            className="btn-primary min-h-[44px] px-4 py-2"
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                            {t("Aprovo")}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy || reason.trim().length < 5}
-                            onClick={() => reviewMaterial(item.id, "reject")}
-                            className="btn-outline min-h-[44px] px-4 py-2"
-                          >
-                            <XCircle className="h-4 w-4" />
-                            {t("Refuzo")}
-                          </button>
-                        </div>
-                      </div>
-                    </article>
+                    </Card>
                   );
                 })}
               </div>
-            )}
-          </>
-        )}
+            ))}
 
-        {/* ── CONTACT MESSAGES TAB ───────────────────────────────────── */}
-        {tab === "mesazhe" && (
-          <>
-            {messagesLoading ? (
-              <div className="grid gap-4">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-28 animate-pulse rounded-2xl bg-surface" />
-                ))}
-              </div>
-            ) : messages.length === 0 ? (
-              <div className="rounded-2xl border border-gray-200 bg-surface p-10 text-center">
-                <Mail className="mx-auto mb-4 h-12 w-12 text-gray-500" />
-                <h2 className="text-xl font-bold text-navy-900">{t("Asnjë mesazh")}</h2>
-                <p className="mt-2 text-gray-500">{t("Mesazhet nga formulari i kontaktit shfaqen këtu.")}</p>
-              </div>
+          {/* ── REPORTS ────────────────────────────────────────────────── */}
+          {tab === "raportet" &&
+            (reportsLoading ? (
+              <LoadingRows />
+            ) : reports.length === 0 ? (
+              <EmptyState icon={CheckCircle2} title={t("Asnjë raport i hapur")} text={t("Të gjitha raportet janë trajtuar.")} />
             ) : (
-              <div className="grid gap-4">
-                {messages.map((item) => (
-                  <article key={item.id} className="rounded-2xl border border-gray-200 bg-surface p-6 shadow-sm">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-gray-500">
-                      #{item.id} · {formatDate(item.created_at)}
-                    </p>
-                    <h2 className="mt-1 font-bold leading-snug text-navy-900">{item.subject}</h2>
-                    <p className="text-sm text-gray-500">{t("Nga {name}", { name: item.sender_name })}</p>
-                    <p className="mt-3 whitespace-pre-wrap wrap-break-word text-gray-700">{item.message}</p>
-                    <div className="mt-4">
-                      {confirmDeleteMessageId === item.id ? (
-                        <span className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => deleteMessage(item.id)}
-                            className="btn-primary min-h-[40px] px-4 py-2"
-                          >
-                            {t("Konfirmo fshirjen")}
+              <div className="grid gap-3">
+                {reportGroups.map((group) => {
+                  const first = group.first;
+                  const people = first.open_reports;
+                  const flagged = people >= flagThreshold;
+                  const busy = group.items.some((r) => resolving === r.id);
+                  return (
+                    <Card
+                      key={group.material_id}
+                      tone={flagged ? "danger" : "warning"}
+                      aside={
+                        flagged ? (
+                          <Badge tone="danger">
+                            <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+                            {t("{n} persona e kanë raportuar", { n: people })}
+                          </Badge>
+                        ) : (
+                          <Badge tone="warning">
+                            <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+                            {people === 1
+                              ? t("1 person · pragu është {m}", { m: flagThreshold })
+                              : t("{n} persona · pragu është {m}", { n: people, m: flagThreshold })}
+                          </Badge>
+                        )
+                      }
+                      actions={
+                        <>
+                          <button type="button" onClick={() => resolveMaterialReports(group.items, "dismiss")} disabled={busy} className={BTN.outline}>
+                            <XCircle className="h-4 w-4" aria-hidden />
+                            {t("Largo")}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteMessageId(null)}
-                            className="btn-outline min-h-[40px] px-4 py-2"
-                          >
-                            {t("Anulo")}
+                          {first.material_status === "approved" && (
+                            <button type="button" onClick={() => unpublish(group.material_id)} disabled={unpublishingId === group.material_id} className={BTN.danger}>
+                              <EyeOff className="h-4 w-4" aria-hidden />
+                              {t("Hiq nga publikimi")}
+                            </button>
+                          )}
+                          <button type="button" onClick={() => resolveMaterialReports(group.items, "resolve")} disabled={busy} className={BTN.success}>
+                            <CheckCircle2 className="h-4 w-4" aria-hidden />
+                            {t("Zgjidh")}
                           </button>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteMessageId(item.id)}
-                          className="btn-outline min-h-[40px] px-4 py-2"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                          {t("Fshi")}
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
+                        </>
+                      }
+                    >
+                      <div className="flex items-start gap-3">
+                        <FileText className="mt-0.5 h-5 w-5 shrink-0 text-navy-700" aria-hidden />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold leading-snug text-navy-900">{first.material_title}</p>
+                            {first.material_status !== "approved" && <Badge>{t("Nuk është i publikuar")}</Badge>}
+                          </div>
+                          <p className="mt-0.5 text-sm text-gray-600">
+                            {joinMeta(universityShort(first.material_university), getFacultyName(first.material_faculty), first.material_subject)}
+                          </p>
+                          {first.material_url && (
+                            <a
+                              href={first.material_status === "approved" ? safeHref(first.material_url) : materialViewUrl(first.material_id)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-burgundy-600 hover:underline"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                              {t("Hap materialin")}
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      <ul className="mt-3 divide-y divide-gray-200 rounded-lg border border-gray-200 text-sm">
+                        {group.items.map((report) => (
+                          <li key={report.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-2">
+                            <span className="font-semibold text-navy-900">{t(report.reason)}</span>
+                            <span className="text-xs text-gray-600">
+                              {report.reporter_email
+                                ? `${report.reporter_name || ""} ${report.reporter_surname || ""}`.trim() || report.reporter_email
+                                : t("Anonim")}{" "}
+                              · {formatDate(report.created_at)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </Card>
+                  );
+                })}
               </div>
-            )}
-          </>
-        )}
+            ))}
 
-        {/* ── RESOURCE LINKS TAB ──────────────────────────────────────── */}
-        {tab === "burime" && (
-          <>
-            {resourceLinksLoading ? (
-              <div className="grid gap-4">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-40 animate-pulse rounded-2xl bg-surface" />
-                ))}
-              </div>
+          {/* ── RESOURCE LINKS ─────────────────────────────────────────── */}
+          {tab === "burime" &&
+            (resourceLinksLoading ? (
+              <LoadingRows />
             ) : resourceLinks.length === 0 ? (
-              <div className="rounded-2xl border border-gray-200 bg-surface p-10 text-center">
-                <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-success-text" />
-                <h2 className="text-xl font-bold text-navy-900">{t("Asnjë lidhje në pritje")}</h2>
-                <p className="mt-2 text-gray-500">{t("Të gjitha dërgesat janë trajtuar.")}</p>
-              </div>
+              <EmptyState icon={CheckCircle2} title={t("Asnjë lidhje në pritje")} text={t("Të gjitha dërgesat janë trajtuar.")} />
             ) : (
-              <div className="grid gap-4">
+              <div className="grid gap-3">
                 {resourceLinks.map((link) => {
                   const flags = link.safety_flags || {};
                   const safeBrowsing = flags.safe_browsing || {};
                   const hasThreats = (safeBrowsing.matches || []).length > 0;
                   return (
-                    <article
+                    <Card
                       key={link.id}
-                      className={`rounded-2xl border bg-surface p-6 shadow-sm ${
-                        hasThreats ? "border-burgundy-600/40" : "border-gray-200"
-                      }`}
-                    >
-                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="min-w-0 flex-1">
-                          <div className="mb-2 flex flex-wrap items-center gap-2">
-                            <h3 className="text-lg font-bold text-navy-900">{link.title}</h3>
-                            <span className="rounded-full bg-navy-100 px-2.5 py-0.5 text-xs font-semibold text-navy-800">
-                              {t(getResourceCategoryLabel(link.category))}
-                            </span>
-                          </div>
-                          <p className="mb-3 text-sm text-gray-600">{link.description}</p>
-                          <div className="mb-3 space-y-1 text-sm">
-                            <p>
-                              <span className="font-semibold text-navy-900">{t("Origjinal:")}</span>{" "}
-                              <a href={safeHref(link.url)} target="_blank" rel="noopener noreferrer" className="break-all text-burgundy-600 hover:underline">
-                                {link.url}
-                              </a>
-                            </p>
-                            <p>
-                              <span className="font-semibold text-navy-900">{t("Destinacion:")}</span>{" "}
-                              <a href={safeHref(link.resolved_url)} target="_blank" rel="noopener noreferrer" className="break-all text-burgundy-600 hover:underline">
-                                {link.resolved_url}
-                              </a>
-                            </p>
-                            <p className="font-mono text-xs text-gray-500">
-                              {t("Domeni: {domain}", { domain: link.resolved_domain })}
-                              {link.was_shortened ? t(" · URL e shkurtuar") : ""}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap gap-2 text-xs">
-                            {flags.was_shortened && (
-                              <span className="rounded-full bg-warning-amber/15 px-2.5 py-1 font-semibold text-warning-text">
-                                {t("URL e shkurtuar")}
-                              </span>
-                            )}
-                            {hasThreats && (
-                              <span className="rounded-full bg-burgundy-50 px-2.5 py-1 font-semibold text-burgundy-600">
-                                Safe Browsing: {safeBrowsing.matches.map((m) => m.threatType).join(", ")}
-                              </span>
-                            )}
-                            {safeBrowsing.checked && !hasThreats && (
-                              <span className="rounded-full bg-success-green/10 px-2.5 py-1 font-semibold text-success-text">
-                                {t("Safe Browsing: pa alarme")}
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-3 text-xs text-gray-500">
-                            {getFacultyName(link.faculty)}
-                            {link.subject && link.subject !== "//" ? ` · ${link.subject}` : ""}
-                            {" · "}
-                            {link.submitter_name}
-                            {link.submitter_email ? ` (${link.submitter_email})` : ""}
-                            {link.is_anonymous ? t(" · anonim publikisht") : ""}
-                            {" · "}
-                            {formatDate(link.created_at)}
-                          </p>
-                          <input
-                            type="text"
-                            placeholder={t("Arsye refuzimi (nëse refuzoni)")}
-                            value={rejectReasons[link.id] || ""}
-                            onChange={(e) =>
-                              setRejectReasons((current) => ({
-                                ...current,
-                                [link.id]: e.target.value,
-                              }))
-                            }
-                            className="input-srh mt-3 text-sm"
-                          />
-                        </div>
-                        <div className="flex shrink-0 gap-3">
-                          <button
-                            type="button"
-                            onClick={() => moderateResourceLink(link.id, "approve")}
-                            disabled={moderatingLinkId === link.id}
-                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-success-green px-4 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                            {t("Aprovo")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moderateResourceLink(link.id, "reject")}
-                            disabled={moderatingLinkId === link.id}
-                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-burgundy-600/40 px-4 py-2.5 text-sm font-bold text-burgundy-600 hover:bg-burgundy-600 hover:text-white disabled:opacity-50"
-                          >
-                            <XCircle className="h-4 w-4" />
+                      tone={hasThreats ? "danger" : "default"}
+                      aside={
+                        <input
+                          type="text"
+                          aria-label={t("Arsye refuzimi (nëse refuzoni)")}
+                          placeholder={t("Arsye refuzimi (nëse refuzoni)")}
+                          value={rejectReasons[link.id] || ""}
+                          onChange={(e) => setRejectReasons((current) => ({ ...current, [link.id]: e.target.value }))}
+                          className={`${INPUT} w-full max-w-md`}
+                        />
+                      }
+                      actions={
+                        <>
+                          <button type="button" onClick={() => moderateResourceLink(link.id, "reject")} disabled={moderatingLinkId === link.id} className={BTN.dangerOutline}>
+                            <XCircle className="h-4 w-4" aria-hidden />
                             {t("Refuzo")}
                           </button>
-                        </div>
+                          <button type="button" onClick={() => moderateResourceLink(link.id, "approve")} disabled={moderatingLinkId === link.id} className={BTN.success}>
+                            <CheckCircle2 className="h-4 w-4" aria-hidden />
+                            {t("Aprovo")}
+                          </button>
+                        </>
+                      }
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-sans font-bold text-navy-900">{link.title}</h2>
+                        <Badge>{t(getResourceCategoryLabel(link.category))}</Badge>
                       </div>
-                    </article>
+                      {link.description && <p className="mt-1 text-sm text-gray-600">{link.description}</p>}
+                      <dl className="mt-3 grid gap-1 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-3">
+                        <dt className="font-semibold text-navy-900">{t("Origjinal:")}</dt>
+                        <dd className="min-w-0">
+                          <a href={safeHref(link.url)} target="_blank" rel="noopener noreferrer" className="break-all text-burgundy-600 hover:underline">
+                            {link.url}
+                          </a>
+                        </dd>
+                        <dt className="font-semibold text-navy-900">{t("Destinacion:")}</dt>
+                        <dd className="min-w-0">
+                          <a href={safeHref(link.resolved_url)} target="_blank" rel="noopener noreferrer" className="break-all text-burgundy-600 hover:underline">
+                            {link.resolved_url}
+                          </a>
+                        </dd>
+                      </dl>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Badge>{t("Domeni: {domain}", { domain: link.resolved_domain })}</Badge>
+                        {(flags.was_shortened || link.was_shortened) && <Badge tone="warning">{t("URL e shkurtuar")}</Badge>}
+                        {hasThreats && <Badge tone="danger">Safe Browsing: {safeBrowsing.matches.map((m) => m.threatType).join(", ")}</Badge>}
+                        {safeBrowsing.checked && !hasThreats && <Badge tone="success">{t("Safe Browsing: pa alarme")}</Badge>}
+                      </div>
+                      <p className="mt-3 text-xs text-gray-600">
+                        {getFacultyName(link.faculty)}
+                        {link.subject && link.subject !== "//" ? ` · ${link.subject}` : ""}
+                        {" · "}
+                        {link.submitter_name}
+                        {link.submitter_email ? ` (${link.submitter_email})` : ""}
+                        {link.is_anonymous ? t(" · anonim publikisht") : ""}
+                        {" · "}
+                        {formatDate(link.created_at)}
+                      </p>
+                    </Card>
                   );
                 })}
               </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+            ))}
+
+          {/* ── MESSAGES ───────────────────────────────────────────────── */}
+          {tab === "mesazhe" &&
+            (messagesLoading ? (
+              <LoadingRows />
+            ) : messages.length === 0 ? (
+              <EmptyState icon={Mail} title={t("Asnjë mesazh")} text={t("Mesazhet nga formulari i kontaktit shfaqen këtu.")} />
+            ) : (
+              <div className="grid gap-3">
+                {messages.map((item) => (
+                  <Card
+                    key={item.id}
+                    aside={t("Nga {name}", { name: item.sender_name })}
+                    actions={
+                      confirmDeleteMessageId === item.id ? (
+                        <>
+                          <span className="text-sm font-semibold text-gray-600">{t("Jeni i sigurt?")}</span>
+                          <button type="button" onClick={() => setConfirmDeleteMessageId(null)} className={BTN.outline}>
+                            {t("Anulo")}
+                          </button>
+                          <button type="button" onClick={() => deleteMessage(item.id)} className={BTN.danger}>
+                            {t("Konfirmo fshirjen")}
+                          </button>
+                        </>
+                      ) : (
+                        <button type="button" onClick={() => setConfirmDeleteMessageId(item.id)} className={BTN.dangerOutline}>
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                          {t("Fshi")}
+                        </button>
+                      )
+                    }
+                  >
+                    <Meta>
+                      #{item.id} · {formatDate(item.created_at)}
+                    </Meta>
+                    <h2 className="font-sans mt-1 font-bold leading-snug text-navy-900">{item.subject}</h2>
+                    <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-gray-700">{item.message}</p>
+                  </Card>
+                ))}
+              </div>
+            ))}
+
+          {/* ── MATERIALS ──────────────────────────────────────────────── */}
+          {tab === "materialet" && (
+            <>
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  aria-label={t("Kërko sipas titullit, lëndës, ose email-it...")}
+                  placeholder={t("Kërko sipas titullit, lëndës, ose email-it...")}
+                  className={`${INPUT} pl-9`}
+                />
+              </div>
+
+              {materialsLoading ? (
+                <LoadingRows count={4} height="h-24" />
+              ) : filtered.length === 0 ? (
+                <EmptyState
+                  icon={FileText}
+                  title={search ? t("Asnjë rezultat") : t("Nuk ka materiale")}
+                  text={search ? t("Provoni me terma të tjerë.") : t("Platforma nuk ka materiale ende.")}
+                />
+              ) : (
+                <div className="overflow-hidden rounded-xl border border-gray-200 bg-surface shadow-sm">
+                  <ul className="divide-y divide-gray-200">
+                    {filtered.map((m) => (
+                      <li key={m.id} className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-5">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge>#{m.id}</Badge>
+                            <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">{t(m.type)}</span>
+                            {m.pending_owner_email && <Badge tone="warning">{t("Në pritje — {email}", { email: m.pending_owner_email })}</Badge>}
+                          </div>
+                          <p className="mt-1 truncate font-bold text-navy-900">{m.title}</p>
+                          <p className="mt-0.5 truncate text-xs text-gray-600">
+                            {joinMeta(universityShort(m.university), getFacultyName(m.faculty), m.subject)}
+                            {" · "}
+                            {m.pending_owner_email
+                              ? ""
+                              : `${`${m.uploader_name || ""} ${m.uploader_surname || ""}`.trim() || m.uploader_email || t("Pa emër")}${m.uploader_email ? ` (${m.uploader_email})` : ""} · `}
+                            {formatDate(m.created_at)}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          {confirmDeleteId === m.id ? (
+                            <>
+                              <span className="text-sm font-semibold text-gray-600">{t("Jeni i sigurt?")}</span>
+                              <button type="button" onClick={() => setConfirmDeleteId(null)} className={BTN.outline}>
+                                {t("Anulo")}
+                              </button>
+                              <button type="button" onClick={() => deleteMaterial(m.id)} disabled={deletingId === m.id} className={BTN.danger}>
+                                {deletingId === m.id ? t("Duke fshirë...") : t("Po, fshi")}
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              {m.r2_url && (
+                                <a
+                                  href={m.status === "approved" ? safeHref(m.r2_url) : materialViewUrl(m.id)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={BTN.outline}
+                                  title={t("Hap")}
+                                >
+                                  <ExternalLink className="h-4 w-4" aria-hidden />
+                                  {t("Hap")}
+                                </a>
+                              )}
+                              {m.uploader_id && !m.pending_owner_email && (
+                                <button
+                                  type="button"
+                                  onClick={() => setTrust(m.uploader_id, !m.uploader_trust_revoked)}
+                                  title={
+                                    m.uploader_trust_revoked
+                                      ? t("Ky përdorues ka humbur besimin: çdo ngarkim shqyrtohet. Kliko për ta rikthyer.")
+                                      : t("Ngarkime të miratuara: {n}. Kliko për të hequr besimin.", { n: m.uploader_approved ?? 0 })
+                                  }
+                                  className={m.uploader_trust_revoked ? BTN.dangerOutline : BTN.outline}
+                                >
+                                  {m.uploader_trust_revoked ? <ShieldOff className="h-4 w-4" aria-hidden /> : <BadgeCheck className="h-4 w-4" aria-hidden />}
+                                  {m.uploader_trust_revoked ? t("Pa besim") : t("Hiq besimin")}
+                                </button>
+                              )}
+                              <Link href={`/llogaria/ndrysho?id=${m.id}&from=moderim`} className={BTN.outline}>
+                                <Pencil className="h-4 w-4" aria-hidden />
+                                {t("Ndrysho")}
+                              </Link>
+                              <button type="button" onClick={() => setConfirmDeleteId(m.id)} aria-label={t("Fshi")} title={t("Fshi")} className={BTN.dangerOutline}>
+                                <Trash2 className="h-4 w-4" aria-hidden />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {!search && totalPages > 1 && (
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <span className="text-sm text-gray-600">{t("Faqja {page} nga {total}", { page, total: totalPages })}</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => goToPage(Math.max(1, page - 1))}
+                      disabled={page === 1 || materialsLoading}
+                      aria-label={t("Faqja e mëparshme")}
+                      className={BTN.icon}
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToPage(Math.min(totalPages, page + 1))}
+                      disabled={page === totalPages || materialsLoading}
+                      aria-label={t("Faqja tjetër")}
+                      className={BTN.icon}
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ── SUBJECTS ───────────────────────────────────────────────── */}
+          {tab === "lendet" && (
+            <>
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden />
+                <input
+                  type="search"
+                  value={subjectFilter}
+                  onChange={(e) => setSubjectFilter(e.target.value)}
+                  aria-label={t("Kërko lëndë")}
+                  placeholder={t("Kërko lëndë…")}
+                  className={`${INPUT} pl-9`}
+                />
+              </div>
+              {subjectsLoading ? (
+                <LoadingRows count={4} height="h-16" />
+              ) : (
+                <div className="overflow-hidden rounded-xl border border-gray-200 bg-surface shadow-sm">
+                  <ul className="divide-y divide-gray-200">
+                    {shownSubjects.map((subject) => {
+                      const id = `${subject.university}|${subject.faculty}|${subject.key}`;
+                      const editing = renaming === id;
+                      return (
+                        <li key={id} className="px-4 py-3 md:px-5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-bold text-navy-900">
+                                {subject.name}{" "}
+                                <span className="text-sm font-normal text-gray-600">
+                                  · {joinMeta(universityShort(subject.university), getFacultyName(subject.faculty), subject.count)}
+                                </span>
+                              </p>
+                              {subject.variants.length > 1 && (
+                                <p className="mt-0.5 text-xs text-warning-text">
+                                  {t("Shkrime: {list}", { list: subject.variants.map((v) => `${v.name} (${v.count})`).join(", ") })}
+                                </p>
+                              )}
+                            </div>
+                            {!editing && (
+                              <button type="button" onClick={() => { setRenaming(id); setRenameTo(subject.name); }} className={BTN.outline}>
+                                <Pencil className="h-4 w-4" aria-hidden />
+                                {t("Riemërto")}
+                              </button>
+                            )}
+                          </div>
+                          {editing && (
+                            <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); renameSubject(subject); }}>
+                              <input
+                                value={renameTo}
+                                onChange={(e) => setRenameTo(e.target.value)}
+                                aria-label={t("Emri i ri për {name}", { name: subject.name })}
+                                maxLength={200}
+                                className={`${INPUT} flex-1`}
+                              />
+                              <button type="button" onClick={() => setRenaming(null)} className={BTN.outline}>
+                                {t("Anulo")}
+                              </button>
+                              <button type="submit" className={BTN.primary}>
+                                {t("Ruaj")}
+                              </button>
+                            </form>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ── PANELS WITH THEIR OWN DATA ─────────────────────────────── */}
+          {tab === "kategorite" && <RetypePanel key={panelKey} />}
+          {tab === "siguria" && <PasskeysPanel key={panelKey} />}
+          {tab === "kerkimet" && <SearchMissesPanel key={panelKey} />}
+          {tab === "erasmus" && <ErasmusPanel key={panelKey} onCountChange={setErasmusDrafts} />}
+          {tab === "vleresimet" && <LowRatedPanel key={panelKey} />}
+        </>
+      )}
+    </AdminShell>
   );
 }
 

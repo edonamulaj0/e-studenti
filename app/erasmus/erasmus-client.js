@@ -12,7 +12,7 @@ import { WORKER_URL } from "../lib/worker-url";
 
 const DEADLINE_STYLES = {
   open: "bg-success-green/15 text-success-text",
-  closed: "bg-gray-100 text-gray-500",
+  closed: "bg-gray-200 text-gray-600",
   unknown: "bg-info-blue/10 text-info-text",
 };
 
@@ -33,26 +33,29 @@ function CallCard({ call, today }) {
     state === "open"
       ? t("Afati: {date}", { date: formatDay(call.deadline) })
       : state === "closed"
-        ? t("Afati ka kaluar")
+        ? t("E skaduar më {date}", { date: formatDay(call.deadline) })
         : t("Afati: shih thirrjen");
+  const closed = state === "closed";
   return (
     <li>
       <a
         href={call.url}
         target="_blank"
         rel="noopener noreferrer"
-        className={`group flex h-full flex-col rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-burgundy-600/40 hover:shadow-md ${
-          state === "closed" ? "opacity-70" : ""
+        className={`group flex h-full flex-col rounded-2xl border p-5 transition-all ${
+          closed
+            ? "border-gray-200 bg-gray-100 hover:border-gray-300"
+            : "border-gray-200 bg-surface shadow-sm hover:-translate-y-0.5 hover:border-burgundy-600/40 hover:shadow-md"
         }`}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-          <span className="text-burgundy-600">{call.country ? t(call.country) : t("Erasmus+")}</span>
+          <span className={closed ? "text-gray-500" : "text-burgundy-600"}>{call.country ? t(call.country) : t("Erasmus+")}</span>
           <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${DEADLINE_STYLES[state]}`}>
             <CalendarClock className="h-3.5 w-3.5" aria-hidden />
             {label}
           </span>
         </div>
-        <h3 className="font-display text-lg font-bold leading-snug text-navy-900 group-hover:text-burgundy-600">
+        <h3 className={`font-display text-lg font-bold leading-snug group-hover:text-burgundy-600 ${closed ? "text-gray-600" : "text-navy-900"}`}>
           {call.host || call.title}
         </h3>
         {call.host && <p className="mt-1 line-clamp-2 text-sm text-gray-600">{call.title}</p>}
@@ -65,7 +68,7 @@ function CallCard({ call, today }) {
           ) : (
             <span />
           )}
-          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold text-burgundy-600">
+          <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold ${closed ? "text-gray-600" : "text-burgundy-600"}`}>
             {t("Hap thirrjen")}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </span>
@@ -81,7 +84,6 @@ function CallsView({ calls, checkedAt }) {
   const [q, setQ] = useState("");
   const [university, setUniversity] = useState("");
   const [country, setCountry] = useState("");
-  const [showClosed, setShowClosed] = useState(false);
 
   const universities = useMemo(
     () => [...new Set(calls.map((c) => c.university))].sort((a, b) => compareText(universityName(a), universityName(b))),
@@ -96,7 +98,6 @@ function CallsView({ calls, checkedAt }) {
   const groups = useMemo(() => {
     const shown = calls.filter(
       (c) =>
-        (showClosed || deadlineState(c.deadline, today) !== "closed") &&
         (!university || c.university === university) &&
         (!country || c.country === country) &&
         matchesSearch(q, c.title, c.host, c.country, universityName(c.university))
@@ -109,7 +110,7 @@ function CallsView({ calls, checkedAt }) {
     return [...byUniversity.entries()]
       .map(([slug, items]) => ({ slug, name: universityName(slug) || slug, items: items.sort((a, b) => byDeadline(a, b, today)) }))
       .sort((a, b) => compareText(a.name, b.name));
-  }, [calls, q, university, country, showClosed, today]);
+  }, [calls, q, university, country, today]);
 
   return (
     <>
@@ -145,11 +146,10 @@ function CallsView({ calls, checkedAt }) {
 
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
         {checkedAt ? <p>{t("Kontrolluar më {date}", { date: formatDay(checkedAt) })}</p> : <span />}
-        {closedCount > 0 && (
-          <label className="inline-flex cursor-pointer items-center gap-2 font-semibold">
-            <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="h-4 w-4" />
-            {t("Shfaq edhe thirrjet e mbyllura ({n})", { n: closedCount })}
-          </label>
+        {calls.length > 0 && (
+          <p className="font-semibold">
+            {t("{open} të hapura · {closed} të skaduara", { open: calls.length - closedCount, closed: closedCount })}
+          </p>
         )}
       </div>
 
@@ -194,13 +194,34 @@ function CallsView({ calls, checkedAt }) {
   );
 }
 
+const MUNDUS_PAGE_SIZE = 20;
+
+/** Up to five page numbers around the current one. */
+function pageWindow(current, total) {
+  const start = Math.max(1, Math.min(current - 2, total - 4));
+  const end = Math.min(total, start + 4);
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+}
+
 function MundusView({ programmes, checkedAt }) {
   const t = useT();
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
   const shown = useMemo(
     () => programmes.filter((p) => matchesSearch(q, p.name, p.acronym)),
     [programmes, q]
   );
+  const totalPages = Math.max(1, Math.ceil(shown.length / MUNDUS_PAGE_SIZE));
+  const current = Math.min(page, totalPages);
+  const from = (current - 1) * MUNDUS_PAGE_SIZE;
+  const pageItems = shown.slice(from, from + MUNDUS_PAGE_SIZE);
+
+  const goToPage = (next) => {
+    const clamped = Math.min(Math.max(1, next), totalPages);
+    if (clamped === current) return;
+    setPage(clamped);
+    document.getElementById("mundus-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <>
@@ -213,14 +234,17 @@ function MundusView({ programmes, checkedAt }) {
         </p>
       </div>
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div id="mundus-results" className="mb-6 flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
         <label className="relative w-full max-w-md">
           <span className="sr-only">{t("Kërko programin")}</span>
           <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" aria-hidden />
           <input
             type="search"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
             placeholder={t("Kërko programin: AI, energji, ushqim...")}
             className="input-srh pl-12"
           />
@@ -235,7 +259,7 @@ function MundusView({ programmes, checkedAt }) {
         <p className="surface-card p-8 text-center text-gray-600">{t("Lista e programeve po përgatitet.")}</p>
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {shown.map((p) => (
+          {pageItems.map((p) => (
             <li key={p.project_id}>
               <a
                 href={p.site_url}
@@ -252,6 +276,54 @@ function MundusView({ programmes, checkedAt }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {totalPages > 1 && (
+        <nav
+          className="mt-8 flex flex-col items-center justify-between gap-4 sm:flex-row"
+          aria-label={t("Faqosja e programeve")}
+        >
+          <p className="text-sm font-semibold text-gray-600">
+            {t("Shfaqen {from}-{to} nga {total} programe", {
+              from: from + 1,
+              to: from + pageItems.length,
+              total: shown.length,
+            })}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => goToPage(current - 1)}
+              disabled={current <= 1}
+              className="btn-outline min-h-[42px] px-4 py-2 disabled:opacity-40"
+            >
+              {t("Më parë")}
+            </button>
+            {pageWindow(current, totalPages).map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => goToPage(n)}
+                className={`min-h-[42px] min-w-[42px] rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
+                  n === current
+                    ? "bg-burgundy-600 text-white shadow-sm"
+                    : "border border-gray-200 bg-surface text-navy-900 hover:border-burgundy-600 hover:text-burgundy-600"
+                }`}
+                aria-current={n === current ? "page" : undefined}
+              >
+                {n}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => goToPage(current + 1)}
+              disabled={current >= totalPages}
+              className="btn-outline min-h-[42px] px-4 py-2 disabled:opacity-40"
+            >
+              {t("Tjetra")}
+            </button>
+          </div>
+        </nav>
       )}
 
       <p className="mt-8 text-sm text-gray-600">
