@@ -28,7 +28,7 @@ import { getFacultyName } from "../lib/material-options";
 import { formatStatCount } from "../lib/track-material";
 import { useLang, useT } from "../components/Preferences";
 
-const TRACKING_SINCE_LABEL = "7 KORRIK 2026";
+const TRACKING_SINCE_LABEL = "gushti 2026";
 
 const PERIOD_OPTIONS = [
   { value: "24h", label: "24 orët e fundit" },
@@ -237,7 +237,7 @@ export default function StatisticsClient() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <p className="rounded-2xl border border-navy-100 bg-navy-100/40 px-4 py-3 text-sm text-navy-800 lg:max-w-2xl">
-          {t("Të dhënat që nga {date}. Numërimi i shikimeve dhe shkarkimeve fillon me lançimin e kësaj veçorie.", { date: t(trackingLabel) })}
+          {t("Statistikat numërohen që nga {date}.", { date: t(trackingLabel) })}
         </p>
 
         <div className="flex flex-wrap gap-2">

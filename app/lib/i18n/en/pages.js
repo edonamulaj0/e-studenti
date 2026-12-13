@@ -244,7 +244,7 @@ const pages = {
   // Statistics
   "Platforma": "Platform",
   "Një pasqyrë e agreguar e aktivitetit në platformë — pa të dhëna identifikuese për përdorues individualë.": "An aggregated overview of activity on the platform — with no identifying data about individual users.",
-  "7 KORRIK 2026": "7 JULY 2026",
+  "gushti 2026": "August 2026",
   "24 orët e fundit": "Last 24 hours",
   "7 ditët e fundit": "Last 7 days",
   "30 ditët e fundit": "Last 30 days",
@@ -258,7 +258,7 @@ const pages = {
   "Nuk ka të dhëna para kësaj kohe": "No data before this time",
   "Ngarkimi dështoi.": "Loading failed.",
   "Nuk mund të ngarkohen statistikat.": "Statistics could not be loaded.",
-  "Të dhënat që nga {date}. Numërimi i shikimeve dhe shkarkimeve fillon me lançimin e kësaj veçorie.": "Data since {date}. Counting of views and downloads starts with the launch of this feature.",
+  "Statistikat numërohen që nga {date}.": "Statistics are counted from {date}.",
   "Kontribuesit më aktivë": "Most active contributors",
   "Ende nuk ka të dhëna publike për këtë periudhë.": "There is no public data for this period yet.",
   "shikime": "views",

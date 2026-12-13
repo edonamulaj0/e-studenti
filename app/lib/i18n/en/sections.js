@@ -20,8 +20,8 @@ const sections = {
     "Students keep E-Studenti alive. Here you find where to ask, who we are and how to take part.",
   "Testi i interesave": "Interest test",
   "36 pyetje të shkurtra që tregojnë çfarë lloj pune të përshtatet.": "36 short questions that show what kind of work suits you.",
-  "Përgjigju për aktivitete të përditshme dhe merr tre llojet e interesave që të përshkruajnë më mirë, me profesionet që u përshtaten. Zgjat rreth 5 minuta dhe përgjigjet nuk ruhen askund.":
-    "Answer about everyday activities and get the three interest types that describe you best, with the professions that suit them. It takes about 5 minutes and your answers are not stored anywhere.",
+  "Përgjigju për aktivitete të përditshme dhe merr tre llojet e interesave që të përshkruajnë më mirë, me profesionet që u përshtaten. Zgjat rreth 5 minuta, dhe përgjigjet mbeten vetëm në pajisjen tënde.":
+    "Answer about everyday activities and get the three interest types that describe you best, with the professions that suit them. It takes about 5 minutes, and your answers stay on your device.",
   Profesionet: "Professions",
   "Çfarë bën një infermier, një programues apo një jurist, dhe ku studiohet.":
     "What a nurse, a programmer or a lawyer does, and where to study for it.",
@@ -200,8 +200,11 @@ const sections = {
   "Profesionet që të përshtaten": "Professions that suit you",
   "Të gjitha profesionet": "All professions",
   "Bëje përsëri": "Take it again",
-  "Testi të orienton, nuk vendos për ty. Bazohet në gjashtë llojet e interesave të Holland-it, që përdoren gjerësisht në këshillimin për karrierë. Përgjigjet nuk ruhen askund.":
-    "The test points you in a direction; it doesn't decide for you. It is based on Holland's six interest types, widely used in career guidance. Your answers are not stored anywhere.",
+  "Testi të orienton, nuk vendos për ty. Bazohet në gjashtë llojet e interesave të Holland-it, që përdoren gjerësisht në këshillimin për karrierë. Përgjigjet ruhen vetëm në këtë pajisje, që të mos humbin kur del nga faqja, dhe nuk na dërgohen neve.":
+    "The test points you in a direction; it doesn't decide for you. It is based on Holland's six interest types, widely used in career guidance. Your answers are saved only on this device, so they aren't lost when you leave the page, and are never sent to us.",
+  "Përgjigjet ruhen në këtë pajisje. Mund të dalësh dhe të vazhdosh më vonë.":
+    "Your answers are saved on this device. You can leave and carry on later.",
+  "Fillo nga e para": "Start over",
   "Çfarë bën dikush gjatë ditës në këtë punë, çfarë aftësish duhen, dhe cilat programe në Kosovë të çojnë aty.":
     "What someone in this job does during the day, what skills it takes, and which programmes in Kosovo lead there.",
   "Nuk e di nga t'ia nisësh?": "Not sure where to start?",

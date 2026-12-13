@@ -24,7 +24,7 @@ export const NAV_GROUPS = [
         label: "Testi i interesave",
         text: "36 pyetje të shkurtra që tregojnë çfarë lloj pune të përshtatet.",
         details:
-          "Përgjigju për aktivitete të përditshme dhe merr tre llojet e interesave që të përshkruajnë më mirë, me profesionet që u përshtaten. Zgjat rreth 5 minuta dhe përgjigjet nuk ruhen askund.",
+          "Përgjigju për aktivitete të përditshme dhe merr tre llojet e interesave që të përshkruajnë më mirë, me profesionet që u përshtaten. Zgjat rreth 5 minuta, dhe përgjigjet mbeten vetëm në pajisjen tënde.",
       },
       {
         href: "/profesionet",

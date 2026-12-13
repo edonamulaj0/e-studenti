@@ -1,15 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
 import Section from "../components/Section";
 import { useLang, useT } from "../components/Preferences";
 import { ANSWERS, MAX_SCORE, PROFESSIONS, QUESTIONS, TYPES, fitOf, pick, scoreAnswers } from "../lib/careers";
 import { ProfessionCard } from "../profesionet/professions-client";
-
-const PER_PAGE = 6;
-const PAGES = Math.ceil(QUESTIONS.length / PER_PAGE);
+import { PAGES, PER_PAGE, useTestProgress } from "./saved-progress";
 
 /** One statement and its three answers, as a real radio group. */
 function Question({ question, number, value, onAnswer }) {
@@ -131,7 +129,7 @@ function Results({ answers, onRestart }) {
         </div>
         <p className="mt-8 max-w-2xl text-sm leading-relaxed text-gray-500">
           {t(
-            "Testi të orienton, nuk vendos për ty. Bazohet në gjashtë llojet e interesave të Holland-it, që përdoren gjerësisht në këshillimin për karrierë. Përgjigjet nuk ruhen askund."
+            "Testi të orienton, nuk vendos për ty. Bazohet në gjashtë llojet e interesave të Holland-it, që përdoren gjerësisht në këshillimin për karrierë. Përgjigjet ruhen vetëm në këtë pajisje, që të mos humbin kur del nga faqja, dhe nuk na dërgohen neve."
           )}
         </p>
       </Section>
@@ -142,12 +140,16 @@ function Results({ answers, onRestart }) {
 export default function TestClient() {
   const t = useT();
   // -1: the introduction; 0…PAGES-1: a page of questions; PAGES: the results.
-  const [page, setPage] = useState(-1);
-  const [answers, setAnswers] = useState({});
+  // Saved on this device, so leaving the page and coming back picks up where you were.
+  const { page, answers, setPage, answer, reset } = useTestProgress();
   const topRef = useRef(null);
 
   const go = (next) => {
     setPage(next);
+    topRef.current?.scrollIntoView({ block: "start" });
+  };
+  const startOver = () => {
+    reset(0);
     topRef.current?.scrollIntoView({ block: "start" });
   };
   const questions = page >= 0 && page < PAGES ? QUESTIONS.slice(page * PER_PAGE, (page + 1) * PER_PAGE) : [];
@@ -209,7 +211,7 @@ export default function TestClient() {
                   question={q}
                   number={page * PER_PAGE + i + 1}
                   value={answers[q.id]}
-                  onAnswer={(id, value) => setAnswers((a) => ({ ...a, [id]: value }))}
+                  onAnswer={answer}
                 />
               ))}
             </div>
@@ -230,6 +232,14 @@ export default function TestClient() {
               </button>
             </div>
             {!pageDone && <p className="mt-3 text-right text-sm text-gray-500">{t("Përgjigju të gjashtave për të vazhduar.")}</p>}
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5 text-sm text-gray-500">
+              <span>{t("Përgjigjet ruhen në këtë pajisje. Mund të dalësh dhe të vazhdosh më vonë.")}</span>
+              {answered > 0 && (
+                <button type="button" onClick={startOver} className="font-semibold text-burgundy-600 hover:underline">
+                  {t("Fillo nga e para")}
+                </button>
+              )}
+            </div>
           </div>
         </Section>
       )}
@@ -237,10 +247,7 @@ export default function TestClient() {
       {page === PAGES && (
         <Results
           answers={answers}
-          onRestart={() => {
-            setAnswers({});
-            go(0);
-          }}
+          onRestart={startOver}
         />
       )}
     </div>

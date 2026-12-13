@@ -203,9 +203,17 @@ describe("interest test", () => {
         await groups.nth(i).getByText(label, { exact: true }).click();
       }
       await next.click();
+      if (step === 0) {
+        // Leaving and coming back keeps the answers and the page.
+        await page.reload();
+        await page.getByText("Hapi 2 nga 6").waitFor();
+        await page.getByText("6 / 36").waitFor();
+      }
     }
     await page.getByText("Rezultati yt").waitFor();
     assert.ok((await page.locator('a[href^="/profesionet/"]').count()) >= 6);
+    await page.reload();
+    await page.getByText("Rezultati yt").waitFor();
     assert.deepEqual(problems, []);
     await page.close();
   });
