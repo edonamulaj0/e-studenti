@@ -23,6 +23,13 @@ const PAGES = [
   "/llogaria/hyr",
   "/privatesia",
   "/informacione",
+  "/pranimi",
+  "/komuniteti",
+  "/testi",
+  "/profesionet",
+  "/profesionet/infermier",
+  "/banimi-dhe-mensa",
+  "/ambasadoret",
   "/erasmus",
   "/nuk-ekziston",
 ];
@@ -159,6 +166,42 @@ describe("filters", () => {
     await done.waitFor({ timeout: 10000 });
     await done.click();
     assert.equal(await screen.count(), 0);
+    assert.deepEqual(problems, []);
+    await page.close();
+  });
+});
+
+describe("sections", () => {
+  it("a section name in the bar opens its own page, and its arrow opens the panel", async () => {
+    const { page, problems } = await open("/");
+    await page.getByRole("button", { name: "Hap Pranimi" }).click();
+    await page.locator("#menu-pranimi").getByRole("link", { name: /Testi i interesave/ }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("nav").getByRole("link", { name: "Pranimi", exact: true }).click();
+    await page.waitForURL(/\/pranimi$/);
+    await page.getByRole("heading", { level: 1, name: "Pranimi" }).waitFor();
+    assert.deepEqual(problems, []);
+    await page.close();
+  });
+});
+
+describe("interest test", () => {
+  it("walks through six pages of questions and shows matching professions", async () => {
+    const { page, problems } = await open("/testi");
+    await page.getByRole("button", { name: "Fillo testin" }).click();
+    for (let step = 0; step < 6; step += 1) {
+      const next = page.getByRole("button", { name: step === 5 ? "Shiko rezultatin" : "Vazhdo" });
+      assert.equal(await next.isDisabled(), true);
+      const groups = page.locator("fieldset");
+      for (let i = 0; i < 6; i += 1) {
+        // Like the social questions most, so the result is predictable.
+        const label = i === step % 6 ? "Më pëlqen" : "Ndoshta";
+        await groups.nth(i).getByText(label, { exact: true }).click();
+      }
+      await next.click();
+    }
+    await page.getByText("Rezultati yt").waitFor();
+    assert.ok((await page.locator('a[href^="/profesionet/"]').count()) >= 6);
     assert.deepEqual(problems, []);
     await page.close();
   });

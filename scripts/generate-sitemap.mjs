@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { assignMaterialSlugs } from "../shared/material-slug.mjs";
 import { FACULTY_CODES } from "../shared/material-options.mjs";
+import { PROFESSIONS } from "../shared/careers.mjs";
 
 const SITE_URL = "https://e-studenti.com";
 const WORKER_URL =
@@ -59,12 +60,21 @@ async function main() {
     "/rreth-nesh/pyetje-te-shpeshta",
     "/privatesia",
     "/kushtet",
+    "/pranimi",
+    "/studimet",
+    "/mundesite",
+    "/komuniteti",
+    "/testi",
+    "/profesionet",
+    "/banimi-dhe-mensa",
+    "/ambasadoret",
   ];
 
   const materials = assignMaterialSlugs(await fetchMaterials());
   const subjects = await fetchSubjects();
   const urls = [
     ...staticPaths.map((pathName) => urlEntry(`${SITE_URL}${pathName}`, "weekly", pathName === "/" ? "1.0" : "0.8")),
+    ...PROFESSIONS.map((p) => urlEntry(`${SITE_URL}/profesionet/${p.slug}`, "monthly", "0.6")),
     ...universities.map((u) => urlEntry(`${SITE_URL}/universitetet/${u.slug}`, "monthly", "0.7")),
     ...FACULTY_SLUGS.map((slug) =>
       urlEntry(`${SITE_URL}/fakultetet/${slug}`, "monthly", "0.7")

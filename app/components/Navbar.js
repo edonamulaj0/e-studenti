@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowUpRight, ChevronDown, LogOut, Menu, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, LogOut, Menu, X } from "lucide-react";
 import { fetchCurrentUser, logout } from "../lib/auth";
 import { useFocusTrap } from "../lib/use-focus-trap";
 import { ACCOUNT_LINKS, NAV_GROUPS, groupIsActive } from "../lib/navigation";
@@ -102,6 +102,12 @@ export default function Navbar() {
   };
   const toggle = (key) => (event) => {
     if (event.detail === 0) focusFirst.current = true;
+    // A mouse has already opened it by hovering, so its click must not close it again.
+    if (event.nativeEvent?.pointerType === "mouse") {
+      clearTimeout(closeTimer.current);
+      setOpenKey(key);
+      return;
+    }
     setOpenKey((current) => (current === key ? null : key));
   };
 
@@ -120,7 +126,7 @@ export default function Navbar() {
 
   const triggerClass = (active, open) =>
     [
-      "inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors",
+      "inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full text-sm font-semibold transition-colors",
       open
         ? "bg-surface text-navy-900 shadow-sm"
         : active
@@ -157,24 +163,41 @@ export default function Navbar() {
 
           {/* desktop: four sections, then preferences and the account */}
           <div className="hidden items-center gap-1 xl:flex">
-            {NAV_GROUPS.map((group) => (
-              <button
-                key={group.key}
-                id={`trigger-${group.key}`}
-                type="button"
-                aria-expanded={openKey === group.key}
-                aria-controls={`menu-${group.key}`}
-                onPointerEnter={hoverOpen(group.key)}
-                onClick={toggle(group.key)}
-                className={triggerClass(groupIsActive(group, pathname), openKey === group.key)}
-              >
-                {t(group.label)}
-                <ChevronDown
-                  className={`h-4 w-4 text-gray-500 transition-transform ${openKey === group.key ? "rotate-180" : ""}`}
-                  aria-hidden
-                />
-              </button>
-            ))}
+            {/* Each section name goes to its own page; hovering it, or the arrow beside it, opens its panel. */}
+            {NAV_GROUPS.map((group) => {
+              const open = openKey === group.key;
+              const active = groupIsActive(group, pathname);
+              return (
+                <div
+                  key={group.key}
+                  onPointerEnter={hoverOpen(group.key)}
+                  className={triggerClass(active, open)}
+                >
+                  <Link
+                    href={group.href}
+                    onClick={closeAll}
+                    aria-current={pathname === group.href ? "page" : undefined}
+                    className="flex min-h-[44px] items-center pl-4"
+                  >
+                    {t(group.label)}
+                  </Link>
+                  <button
+                    id={`trigger-${group.key}`}
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`menu-${group.key}`}
+                    aria-label={t("Hap {label}", { label: t(group.label) })}
+                    onClick={toggle(group.key)}
+                    className="flex min-h-[44px] items-center pl-1.5 pr-3"
+                  >
+                    <ChevronDown
+                      className={`h-4 w-4 text-gray-500 transition-transform ${open ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+                </div>
+              );
+            })}
           </div>
 
           <div className="hidden items-center gap-3 xl:flex">
@@ -281,8 +304,16 @@ export default function Navbar() {
                     <p className="text-xs font-bold uppercase tracking-widest text-burgundy-600">{t(group.audience)}</p>
                     <p className="mt-2 font-display text-3xl font-bold text-navy-900">{t(group.label)}</p>
                     <p className="mt-3 max-w-sm text-sm leading-relaxed text-gray-600">{t(group.text)}</p>
+                    <Link
+                      href={group.href}
+                      onClick={closeAll}
+                      className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-burgundy-600 hover:underline"
+                    >
+                      {t("Gjithçka te {label}", { label: t(group.label) })}
+                      <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Link>
                   </div>
-                  <ul className="grid auto-rows-fr grid-cols-2 gap-3">
+                  <ul className={`grid auto-rows-fr gap-3 ${group.links.length > 4 ? "grid-cols-3" : "grid-cols-2"}`}>
                     {group.links.map((link) => (
                       <li key={link.href}>
                         <NavTile item={link} onNavigate={closeAll} />
@@ -334,7 +365,14 @@ export default function Navbar() {
                 {NAV_GROUPS.map((group) => (
                   <section key={group.key} className="border-b border-gray-200 py-5 last:border-b-0">
                     <h2 className="mb-1 font-sans text-xs font-bold uppercase tracking-widest text-burgundy-600">
-                      {t(group.label)}
+                      <Link
+                        href={group.href}
+                        onClick={closeAll}
+                        className="inline-flex min-h-[32px] items-center gap-1.5 hover:underline"
+                      >
+                        {t(group.label)}
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                      </Link>
                     </h2>
                     <ul>
                       {group.links.map((link) => {

@@ -193,8 +193,19 @@ export default function HomeClient({ latest = [], stats = null }) {
                   <span aria-hidden> · </span>
                   {t(group.audience)}
                 </p>
-                <h3 className="mt-3 font-display text-3xl font-bold text-navy-900">{t(group.label)}</h3>
+                <h3 className="mt-3 font-display text-3xl font-bold text-navy-900">
+                  <Link href={group.href} className="hover:text-burgundy-600">
+                    {t(group.label)}
+                  </Link>
+                </h3>
                 <p className="mt-3 max-w-sm leading-relaxed text-gray-600">{t(group.text)}</p>
+                <Link
+                  href={group.href}
+                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-burgundy-600 hover:underline"
+                >
+                  {t("Gjithçka te {label}", { label: t(group.label) })}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
               </div>
               <ul className="grid auto-rows-fr gap-3 sm:grid-cols-2">
                 {group.links.map((link) => (

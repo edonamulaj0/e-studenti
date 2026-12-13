@@ -236,7 +236,7 @@ export default function InformacionePage() {
       {/* The people: ambassadors wanted, and everyone who has shared so far */}
       <Section id="ekipi" title="Njerëzit" className="bg-surface/60">
         <div className="grid gap-12 lg:grid-cols-[1fr_2fr]">
-          <div id="ambasadoret" className="scroll-mt-24">
+          <div>
             <h3 className="font-sans text-xl font-bold text-navy-900">{t("Bëhu ambasador")}</h3>
             <p className="mt-2 leading-relaxed text-gray-600">
               {t("Në çdo fakultet duam një student që i njeh lëndët dhe njerëzit. Ambasadori:")}
@@ -249,10 +249,19 @@ export default function InformacionePage() {
                 </li>
               ))}
             </ul>
-            <Link href="/informacione?subject=Bashk%C3%ABpunim#kontakt" className="btn-primary mt-6 px-6">
-              {t("Na shkruaj")}
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <a href={VIBER_URL} target="_blank" rel="noopener noreferrer" className="btn-viber px-6">
+                <ViberIcon className="h-5 w-5" />
+                {t("Na shkruaj në Viber")}
+              </a>
+              <Link
+                href="/ambasadoret"
+                className="inline-flex items-center gap-1.5 font-bold text-burgundy-600 hover:underline"
+              >
+                {t("Më shumë")}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
           </div>
 
           <div>

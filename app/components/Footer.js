@@ -39,7 +39,11 @@ export default function Footer() {
             <div className="grid grid-cols-2 gap-8 text-sm sm:grid-cols-4">
               {NAV_GROUPS.map((group) => (
                 <div key={group.key}>
-                  <p className={headingClass}>{t(group.label)}</p>
+                  <p className={headingClass}>
+                    <Link href={group.href} className="hover:text-white">
+                      {t(group.label)}
+                    </Link>
+                  </p>
                   <ul>
                     {group.links.map((link) => (
                       <li key={link.href}>
