@@ -124,15 +124,6 @@ function ModerimPage() {
   const LIMIT = 50;
   const totalPages = Math.max(1, Math.ceil(materialsTotal / LIMIT));
 
-  // ── Auth guard ─────────────────────────────────────────────────────────
-  useEffect(() => {
-    fetchCurrentUser().then((user) => {
-      if (!user) { router.push("/llogaria/hyr"); return; }
-      if (!user.is_moderator) { router.push("/"); return; }
-      setReady(true);
-    });
-  }, [router]);
-
   const loadResourceLinks = useCallback(async () => {
     setResourceLinksLoading(true);
     setGlobalError("");
@@ -376,35 +367,50 @@ function ModerimPage() {
     }
   }, [router]);
 
-  useEffect(() => {
-    if (!ready) return;
-    if (tab === "raportet") loadReports();
-    if (tab === "materialet") { setSearch(""); loadMaterials(page); }
-    if (tab === "burime") loadResourceLinks();
-    if (tab === "pritje") loadPending();
-    if (tab === "mesazhe") loadMessages();
-    if (tab === "lendet") loadSubjects();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- each tab loads its data when it is opened; the loaders are plain functions
-  }, [ready, tab]);
+  // Each tab loads its data when it is opened.
+  const loadTab = useCallback((which, materialsPage) => {
+    if (which === "raportet") loadReports();
+    if (which === "materialet") { setSearch(""); loadMaterials(materialsPage); }
+    if (which === "burime") loadResourceLinks();
+    if (which === "pritje") loadPending();
+    if (which === "mesazhe") loadMessages();
+    if (which === "lendet") loadSubjects();
+  }, [loadReports, loadMaterials, loadResourceLinks, loadPending, loadMessages, loadSubjects]);
 
-  // The queue count is shown on its tab, so load it even from another tab.
-  useEffect(() => {
-    if (ready && tab !== "pritje") loadPending();
-    if (ready && tab !== "mesazhe") loadMessages();
-    if (ready && tab !== "erasmus") {
-      fetch(`${WORKER_URL}/?action=moderator-erasmus`, { credentials: "include" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => data && setErasmusDrafts((data.drafts || []).length))
-        .catch(() => {});
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- prefetches the tab counts once, after the moderator check
-  }, [ready]);
+  const openTab = (next) => {
+    if (next === tab) return;
+    setTab(next);
+    if (ready) loadTab(next, page);
+  };
 
+  const goToPage = (next) => {
+    setPage(next);
+    loadMaterials(next);
+  };
+
+  // ── Auth guard, then the first tab and the counts shown on other tabs ──
+  const [initialTab] = useState(tab);
   useEffect(() => {
-    if (!ready || tab !== "materialet") return;
-    loadMaterials(page);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- only paging reloads the materials list; tab changes are handled above
-  }, [page]);
+    let cancelled = false;
+    fetchCurrentUser().then((user) => {
+      if (cancelled) return;
+      if (!user) { router.push("/llogaria/hyr"); return; }
+      if (!user.is_moderator) { router.push("/"); return; }
+      setReady(true);
+      loadTab(initialTab, 1);
+      if (initialTab !== "pritje") loadPending();
+      if (initialTab !== "mesazhe") loadMessages();
+      if (initialTab !== "erasmus") {
+        fetch(`${WORKER_URL}/?action=moderator-erasmus`, { credentials: "include" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => data && setErasmusDrafts((data.drafts || []).length))
+          .catch(() => {});
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [router, initialTab, loadTab, loadPending, loadMessages]);
 
   // ── Resolve report ─────────────────────────────────────────────────────
   const resolve = async (reportId, action) => {
@@ -509,7 +515,7 @@ function ModerimPage() {
 
         {/* Tabs */}
         <div className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-gray-200 bg-surface p-1.5">
-          <button type="button" onClick={() => setTab("pritje")} className={tabCls("pritje")}>
+          <button type="button" onClick={() => openTab("pritje")} className={tabCls("pritje")}>
             <PackageCheck className="h-4 w-4" />
             {t("Në pritje")}
             {pending.length > 0 && (
@@ -518,7 +524,7 @@ function ModerimPage() {
               </span>
             )}
           </button>
-          <button type="button" onClick={() => setTab("raportet")} className={tabCls("raportet")}>
+          <button type="button" onClick={() => openTab("raportet")} className={tabCls("raportet")}>
             <ShieldAlert className="h-4 w-4" />
             {t("Raportet")}
             {reportGroups.length > 0 && (
@@ -527,7 +533,7 @@ function ModerimPage() {
               </span>
             )}
           </button>
-          <button type="button" onClick={() => setTab("materialet")} className={tabCls("materialet")}>
+          <button type="button" onClick={() => openTab("materialet")} className={tabCls("materialet")}>
             <Layers className="h-4 w-4" />
             {t("Materialet")}
             {materialsTotal > 0 && (
@@ -536,7 +542,7 @@ function ModerimPage() {
               </span>
             )}
           </button>
-          <button type="button" onClick={() => setTab("mesazhe")} className={tabCls("mesazhe")}>
+          <button type="button" onClick={() => openTab("mesazhe")} className={tabCls("mesazhe")}>
             <Mail className="h-4 w-4" />
             {t("Mesazhe")}
             {messagesTotal > 0 && (
@@ -545,23 +551,23 @@ function ModerimPage() {
               </span>
             )}
           </button>
-          <button type="button" onClick={() => setTab("lendet")} className={tabCls("lendet")}>
+          <button type="button" onClick={() => openTab("lendet")} className={tabCls("lendet")}>
             <BookOpen className="h-4 w-4" />
             {t("Lëndët")}
           </button>
-          <button type="button" onClick={() => setTab("kategorite")} className={tabCls("kategorite")}>
+          <button type="button" onClick={() => openTab("kategorite")} className={tabCls("kategorite")}>
             <Tags className="h-4 w-4" />
             {t("Kategoritë")}
           </button>
-          <button type="button" onClick={() => setTab("kerkimet")} className={tabCls("kerkimet")}>
+          <button type="button" onClick={() => openTab("kerkimet")} className={tabCls("kerkimet")}>
             <SearchX className="h-4 w-4" />
             {t("Kërkimet")}
           </button>
-          <button type="button" onClick={() => setTab("vleresimet")} className={tabCls("vleresimet")}>
+          <button type="button" onClick={() => openTab("vleresimet")} className={tabCls("vleresimet")}>
             <ThumbsDown className="h-4 w-4" />
             {t("Vlerësimet")}
           </button>
-          <button type="button" onClick={() => setTab("erasmus")} className={tabCls("erasmus")}>
+          <button type="button" onClick={() => openTab("erasmus")} className={tabCls("erasmus")}>
             <Globe className="h-4 w-4" />
             {t("Erasmus")}
             {erasmusDrafts > 0 && (
@@ -570,11 +576,11 @@ function ModerimPage() {
               </span>
             )}
           </button>
-          <button type="button" onClick={() => setTab("siguria")} className={tabCls("siguria")}>
+          <button type="button" onClick={() => openTab("siguria")} className={tabCls("siguria")}>
             <Fingerprint className="h-4 w-4" />
             {t("Siguria")}
           </button>
-          <button type="button" onClick={() => setTab("burime")} className={tabCls("burime")}>
+          <button type="button" onClick={() => openTab("burime")} className={tabCls("burime")}>
             <Link2 className="h-4 w-4" />
             {t("Burime")}
             {resourceLinks.length > 0 && tab !== "burime" && (
@@ -979,7 +985,7 @@ function ModerimPage() {
               <div className="mt-6 flex items-center justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => goToPage(Math.max(1, page - 1))}
                   disabled={page === 1 || materialsLoading}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-gray-200 font-bold text-gray-600 hover:border-gray-400 disabled:opacity-40"
                 >
@@ -990,7 +996,7 @@ function ModerimPage() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => goToPage(Math.min(totalPages, page + 1))}
                   disabled={page === totalPages || materialsLoading}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-gray-200 font-bold text-gray-600 hover:border-gray-400 disabled:opacity-40"
                 >

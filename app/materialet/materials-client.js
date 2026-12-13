@@ -7,12 +7,21 @@ import MaterialGrid from "../components/MaterialGrid";
 import { EMPTY_FILTERS, FilterBar, FilterScreen, activeFilterChips } from "./FilterBar";
 import { assignMaterialSlugs } from "../lib/material-slug";
 import { WORKER_URL } from "../lib/worker-url";
+import { useClientValue, useLocationSearch } from "../lib/use-client";
 import { normalizeMaterial } from "../lib/material-view";
 import { matchesSearch } from "../lib/search-text";
 import { universityShort } from "../lib/placement";
 import { useLang, useT } from "../components/Preferences";
 
 const PAGE_SIZE = 24;
+
+function readSavedView() {
+  try {
+    return localStorage.getItem("estudenti-view") === "list" ? "list" : "grid";
+  } catch {
+    return "grid"; // storage can be unavailable
+  }
+}
 
 export default function MaterialsClient({ initialData = null }) {
   const t = useT();
@@ -42,18 +51,13 @@ export default function MaterialsClient({ initialData = null }) {
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [suggestOpen, setSuggestOpen] = useState(false);
-  const [view, setViewState] = useState("grid");
-
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("estudenti-view") === "list") setViewState("list");
-    } catch {
-      /* storage can be unavailable */
-    }
-  }, []);
+  // The grid/list choice is kept in this browser; prerendering uses the grid.
+  const savedView = useClientValue(readSavedView, "grid");
+  const [viewChoice, setViewChoice] = useState(null);
+  const view = viewChoice ?? savedView;
 
   const setView = (next) => {
-    setViewState(next);
+    setViewChoice(next);
     try {
       localStorage.setItem("estudenti-view", next);
     } catch {
@@ -61,22 +65,27 @@ export default function MaterialsClient({ initialData = null }) {
     }
   };
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+  // A link can open the list already filtered. Read once, after hydration:
+  // the address changes later as filters are picked.
+  const search = useLocationSearch();
+  const [urlApplied, setUrlApplied] = useState(false);
+  if (!urlApplied && search !== null) {
+    setUrlApplied(true);
+    const params = new URLSearchParams(search);
     const list = (name) => (params.get(name) || "").split(",").map((v) => v.trim()).filter(Boolean);
-    const initial = {
+    const sort = params.get("sort") || "newest";
+    const q = params.get("q") || "";
+    setFilters({
       universities: list("university"),
       faculties: list("faculty").map((v) => v.toUpperCase()),
       types: list("type"),
       levels: list("niveli"),
       subjects: list("subjects"),
-    };
-    const sort = params.get("sort") || "newest";
-    const q = params.get("q") || "";
-    setFilters(initial);
+    });
     setSelectedSort(["views", "downloads", "helpful"].includes(sort) ? sort : "newest");
     if (q) setSearchTerm(q);
-  }, []);
+    setPage(1);
+  }
 
   useEffect(() => {
     fetch(`${WORKER_URL}/?action=subjects`)
@@ -136,10 +145,6 @@ export default function MaterialsClient({ initialData = null }) {
     return () => window.clearTimeout(timeout);
   }, [loadMaterials]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [searchTerm, filters, selectedSort]);
-
   const filteredMaterials = materialsWithSlugs;
 
   const syncUrl = (next) => {
@@ -178,6 +183,7 @@ export default function MaterialsClient({ initialData = null }) {
   const pickSubject = (subject) => {
     updateFilters({ ...filters, subjects: [...filters.subjects, subject.slug] });
     setSearchTerm("");
+    setPage(1);
     setSuggestOpen(false);
   };
 
@@ -278,6 +284,7 @@ export default function MaterialsClient({ initialData = null }) {
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
+                setPage(1);
                 setSuggestOpen(true);
               }}
               onFocus={() => setSuggestOpen(true)}
@@ -318,7 +325,10 @@ export default function MaterialsClient({ initialData = null }) {
           <div className="flex gap-2">
             <select
               value={selectedSort}
-              onChange={(e) => setSelectedSort(e.target.value)}
+              onChange={(e) => {
+                setSelectedSort(e.target.value);
+                setPage(1);
+              }}
               className="input-srh min-h-[48px] min-w-0 flex-1 text-sm sm:w-48 sm:flex-none"
               aria-label={t("Rendit sipas")}
             >

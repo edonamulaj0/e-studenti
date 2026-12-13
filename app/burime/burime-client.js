@@ -7,6 +7,7 @@ import ExternalLinkGate from "../components/ExternalLinkGate";
 import { FACULTIES, getFacultyName } from "../lib/material-options";
 import { RESOURCE_CATEGORIES, getResourceCategoryLabel } from "../lib/resource-options";
 import { WORKER_URL } from "../lib/worker-url";
+import { useLocationSearch } from "../lib/use-client";
 import { useT } from "../components/Preferences";
 
 const PAGE_SIZE = 24;
@@ -42,13 +43,18 @@ export default function BurimeClient({ initialData = null }) {
     }
   );
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+  // A link can open the list already filtered; read once, after hydration.
+  const search = useLocationSearch();
+  const [urlApplied, setUrlApplied] = useState(false);
+  if (!urlApplied && search !== null) {
+    setUrlApplied(true);
+    const params = new URLSearchParams(search);
     setSelectedFaculty((params.get("faculty") || "").toUpperCase());
     setSelectedCategory(params.get("category") || "");
     const q = params.get("q") || "";
     if (q) setSearchTerm(q);
-  }, []);
+    setPage(1);
+  }
 
   const loadLinks = useCallback(async () => {
     setLoading(true);
@@ -88,10 +94,6 @@ export default function BurimeClient({ initialData = null }) {
     const timeout = window.setTimeout(loadLinks, 250);
     return () => window.clearTimeout(timeout);
   }, [loadLinks]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [searchTerm, selectedFaculty, selectedCategory]);
 
   const totalPages = Math.max(1, Number(pagination.totalPages || 1));
   const currentPage = Math.min(Math.max(1, Number(pagination.page || page)), totalPages);
@@ -145,13 +147,19 @@ export default function BurimeClient({ initialData = null }) {
                 type="text"
                 placeholder={t("Kërko titull, përshkrim, domen…")}
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setPage(1);
+                }}
                 className="input-srh min-h-[44px] pl-12 text-sm"
               />
             </div>
             <select
               value={selectedFaculty}
-              onChange={(e) => setSelectedFaculty(e.target.value)}
+              onChange={(e) => {
+                setSelectedFaculty(e.target.value);
+                setPage(1);
+              }}
               className="input-srh hidden min-h-[44px] text-sm md:block"
             >
               <option value="">{t("Të gjitha fakultetet")}</option>
@@ -163,7 +171,10 @@ export default function BurimeClient({ initialData = null }) {
             </select>
             <select
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                setPage(1);
+              }}
               className="input-srh hidden min-h-[44px] text-sm md:block"
             >
               <option value="">{t("Të gjitha kategoritë")}</option>

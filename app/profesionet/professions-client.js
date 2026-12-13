@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import Section from "../components/Section";
 import { useLang, useT } from "../components/Preferences";
+import { useSearchParam } from "../lib/use-client";
 import { PROFESSIONS, TYPES, TYPE_ORDER, pick } from "../lib/careers";
 
 /** "Hulumtues · Social": a profession's interest types, in its own order. */
@@ -32,16 +33,13 @@ export function ProfessionCard({ profession }) {
 export default function ProfessionsClient() {
   const t = useT();
   const lang = useLang();
-  const [type, setType] = useState("");
-
   // ?lloji=I opens the list already narrowed, e.g. from the test's results.
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("lloji");
-    if (requested && TYPES[requested]) setType(requested);
-  }, []);
+  const requested = useSearchParam("lloji");
+  const [chosen, setChosen] = useState(null);
+  const type = chosen ?? (requested && TYPES[requested] ? requested : "");
 
   const choose = (next) => {
-    setType(next);
+    setChosen(next);
     window.history.replaceState(null, "", next ? `?lloji=${next}` : window.location.pathname);
   };
 

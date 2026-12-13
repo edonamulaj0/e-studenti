@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { useT } from "./Preferences";
+import { useLatest } from "../lib/use-client";
 
 /** Pixels above and below the viewport kept rasterised, so scrolling stays ahead. */
 const OVERSCAN_PX = 600;
@@ -105,16 +106,16 @@ async function extractPageText(doc, isStale, scannedMessage) {
 
 export default function PdfCanvasViewer({ url, title }) {
   const t = useT();
-  const tRef = useRef(t);
-  tRef.current = t;
+  const tRef = useLatest(t);
   const scrollRef = useRef(null);
   const hostsRef = useRef([]);
   const pagesRef = useRef([]);
   const docRef = useRef(null);
   const loadingTaskRef = useRef(null);
-  const [pageCount, setPageCount] = useState(0);
-  const [aspect, setAspect] = useState(DEFAULT_ASPECT);
-  const [status, setStatus] = useState("loading");
+  // The outcome of loading `url`; another url reads as still loading.
+  const [loaded, setLoaded] = useState({ url: "", status: "loading", pageCount: 0, aspect: DEFAULT_ASPECT });
+  const current = loaded.url === url ? loaded : { status: "loading", pageCount: 0, aspect: DEFAULT_ASPECT };
+  const { status, pageCount, aspect } = current;
 
   const renderPage = useCallback(async (index) => {
     const doc = docRef.current;
@@ -200,8 +201,6 @@ export default function PdfCanvasViewer({ url, title }) {
     if (!url) return undefined;
 
     let cancelled = false;
-    setStatus("loading");
-    setPageCount(0);
     hostsRef.current = [];
     pagesRef.current = [];
 
@@ -232,11 +231,9 @@ export default function PdfCanvasViewer({ url, title }) {
         const viewport = first.getViewport({ scale: 1 });
         if (cancelled) return;
 
-        setAspect(viewport.width / viewport.height);
         hostsRef.current = new Array(doc.numPages).fill(null);
         pagesRef.current = new Array(doc.numPages).fill(null);
-        setPageCount(doc.numPages);
-        setStatus("ready");
+        setLoaded({ url, status: "ready", pageCount: doc.numPages, aspect: viewport.width / viewport.height });
         extractPageText(
           doc,
           () => cancelled || docRef.current !== doc,
@@ -244,7 +241,7 @@ export default function PdfCanvasViewer({ url, title }) {
         );
       } catch (error) {
         console.error("PDF render error:", error);
-        if (!cancelled) setStatus("error");
+        if (!cancelled) setLoaded({ url, status: "error", pageCount: 0, aspect: DEFAULT_ASPECT });
       }
     })();
 
@@ -259,7 +256,7 @@ export default function PdfCanvasViewer({ url, title }) {
       loadingTaskRef.current = null;
       releaseDocument(loadingTask, doc);
     };
-  }, [url]);
+  }, [url, tRef]);
 
   // Draw what is on screen, and keep up with scrolling and width changes.
   useEffect(() => {

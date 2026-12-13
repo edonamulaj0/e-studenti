@@ -21,6 +21,22 @@ function fileName(url) {
   }
 }
 
+/** Every material filed under "Të tjera", following the API's pages. */
+async function fetchOtherMaterials() {
+  const all = [];
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const res = await fetch(
+      `${WORKER_URL}/?action=moderator-materials&type=${encodeURIComponent(OTHER)}&page=${page}`,
+      { credentials: "include" }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Materialet nuk u ngarkuan.");
+    all.push(...(data.materials || []));
+    if (all.length >= Number(data.total || 0) || (data.materials || []).length < PAGE_SIZE) break;
+  }
+  return all;
+}
+
 /**
  * Sorts the materials filed under "Të tjera". Each row starts on the type guessed
  * from its title or file name; the moderator corrects what is wrong and saves the
@@ -34,33 +50,21 @@ export default function RetypePanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const all = [];
-      for (let page = 1; page <= MAX_PAGES; page += 1) {
-        const res = await fetch(
-          `${WORKER_URL}/?action=moderator-materials&type=${encodeURIComponent(OTHER)}&page=${page}`,
-          { credentials: "include" }
-        );
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "Materialet nuk u ngarkuan.");
-        all.push(...(data.materials || []));
-        if (all.length >= Number(data.total || 0) || (data.materials || []).length < PAGE_SIZE) break;
-      }
-      setRows(
-        all.map((material) => {
-          const suggested = suggestType(material);
-          return { material, suggested, type: suggested || OTHER, picked: Boolean(suggested) };
-        })
-      );
-    } catch (err) {
-      setError(err.message || "Materialet nuk u ngarkuan.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    () =>
+      fetchOtherMaterials()
+        .then((all) =>
+          setRows(
+            all.map((material) => {
+              const suggested = suggestType(material);
+              return { material, suggested, type: suggested || OTHER, picked: Boolean(suggested) };
+            })
+          )
+        )
+        .catch((err) => setError(err.message || "Materialet nuk u ngarkuan."))
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     load();
@@ -91,6 +95,7 @@ export default function RetypePanel() {
         updated += Number(data.updated || 0);
       }
       setNotice(t("U ndryshua lloji i {n} materialeve.", { n: updated }));
+      setLoading(true);
       await load();
     } catch (err) {
       setError(err.message || "Ruajtja dështoi.");

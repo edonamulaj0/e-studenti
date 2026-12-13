@@ -1,16 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import EditMaterialClient from "./EditMaterialClient";
 import { useT } from "../../components/Preferences";
+import { useSearchParam } from "../../lib/use-client";
 
 export default function NdryshoMaterialQueryPage() {
   const t = useT();
-  const [id, setId] = useState(null);
-
-  useEffect(() => {
-    setId(new URLSearchParams(window.location.search).get("id"));
-  }, []);
+  const id = useSearchParam("id");
 
   if (!id) {
     return (

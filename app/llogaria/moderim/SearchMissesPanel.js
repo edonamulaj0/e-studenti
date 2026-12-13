@@ -10,25 +10,27 @@ import { useT } from "../../components/Preferences";
  * What students searched for and did not find, most frequent first: content to
  * go and find, or to turn into a request others can answer.
  */
+async function fetchSearchMisses() {
+  const res = await fetch(`${WORKER_URL}/?action=search-misses`, { credentials: "include" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Lista nuk u ngarkua.");
+  return data.misses || [];
+}
+
 export default function SearchMissesPanel() {
   const t = useT();
   const [misses, setMisses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`${WORKER_URL}/?action=search-misses`, { credentials: "include" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Lista nuk u ngarkua.");
-      setMisses(data.misses || []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    () =>
+      fetchSearchMisses()
+        .then(setMisses)
+        .catch((err) => setError(err.message))
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     load();

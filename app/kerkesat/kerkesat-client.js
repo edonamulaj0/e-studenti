@@ -9,6 +9,7 @@ import { fetchCurrentUser } from "../lib/auth";
 import { DEFAULT_UNIVERSITY, MATERIAL_TYPES, facultiesFor, getFacultyName } from "../lib/material-options";
 import { UNIVERSITIES, universityShort } from "../lib/placement";
 import { WORKER_URL } from "../lib/worker-url";
+import { useLocationSearch } from "../lib/use-client";
 
 const emptyForm = { university: DEFAULT_UNIVERSITY, faculty: "", subject: "", type: "", details: "" };
 
@@ -42,38 +43,51 @@ export default function KerkesatClient() {
 
   useEffect(() => {
     fetchCurrentUser().then(setUser);
-    // Arriving from a search that found nothing: start a request for it.
-    const params = new URLSearchParams(window.location.search);
+  }, []);
+
+  // Arriving from a search that found nothing: start a request for it.
+  // Read once, after hydration.
+  const search = useLocationSearch();
+  const [urlApplied, setUrlApplied] = useState(false);
+  if (!urlApplied && search !== null) {
+    setUrlApplied(true);
+    const params = new URLSearchParams(search);
     const asked = params.get("kerko");
     const university = params.get("university");
-    const faculty = (params.get("faculty") || "").toUpperCase();
-    if (asked || university || faculty) {
+    const askedFaculty = (params.get("faculty") || "").toUpperCase();
+    if (asked || university || askedFaculty) {
       setForm((current) => ({
         ...current,
         ...(asked ? { subject: asked.slice(0, 200) } : {}),
         ...(university ? { university } : {}),
-        ...(faculty ? { faculty } : {}),
+        ...(askedFaculty ? { faculty: askedFaculty } : {}),
       }));
       setFormOpen(true);
     }
-  }, []);
+  }
 
-  const load = useCallback(async () => {
+  // Changing the list (view, faculty) shows the spinner from the handler.
+  const load = useCallback(() => {
+    const params = new URLSearchParams({ action: "requests", status: view });
+    if (faculty) params.set("faculty", faculty);
+    return fetch(`${WORKER_URL}/?${params.toString()}`, { credentials: "include" })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Kërkesat nuk u ngarkuan.");
+        setRequests(data.requests || []);
+        setError("");
+      })
+      .catch((err) => setError(err.message || "Kërkesat nuk u ngarkuan."))
+      .finally(() => setLoading(false));
+  }, [view, faculty]);
+
+  const showList = (nextView, nextFaculty) => {
+    if (nextView === view && nextFaculty === faculty) return;
+    setView(nextView);
+    setFaculty(nextFaculty);
     setLoading(true);
     setError("");
-    try {
-      const params = new URLSearchParams({ action: "requests", status: view });
-      if (faculty) params.set("faculty", faculty);
-      const res = await fetch(`${WORKER_URL}/?${params.toString()}`, { credentials: "include" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Kërkesat nuk u ngarkuan.");
-      setRequests(data.requests || []);
-    } catch (err) {
-      setError(err.message || "Kërkesat nuk u ngarkuan.");
-    } finally {
-      setLoading(false);
-    }
-  }, [view, faculty]);
+  };
 
   useEffect(() => {
     load();
@@ -124,8 +138,9 @@ export default function KerkesatClient() {
           : "Kërkesa u publikua. Do të merrni një email kur dikush ta ngarkojë materialin.",
       });
       setForm(emptyForm);
-      setView("open");
-      await load();
+      setLoading(true);
+      if (view === "open") await load();
+      else showList("open", faculty);
     } catch (err) {
       setFormMessage({ ok: false, text: err.message });
     } finally {
@@ -283,7 +298,7 @@ export default function KerkesatClient() {
                 type="button"
                 role="tab"
                 aria-selected={view === key}
-                onClick={() => setView(key)}
+                onClick={() => showList(key, faculty)}
                 className={`rounded-lg px-4 py-2 text-sm font-bold ${
                   view === key ? "bg-ink text-white" : "text-gray-500 hover:bg-gray-100"
                 }`}
@@ -297,7 +312,7 @@ export default function KerkesatClient() {
             <select
               id="request-filter-faculty"
               value={faculty}
-              onChange={(e) => setFaculty(e.target.value)}
+              onChange={(e) => showList(view, e.target.value)}
               className="input-srh py-2"
             >
               <option value="">{t("Të gjitha fakultetet")}</option>

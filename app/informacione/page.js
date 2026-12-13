@@ -9,6 +9,7 @@ import ViberIcon, { VIBER_URL } from "../components/ViberIcon";
 import Photo from "../components/Photo";
 import Section from "../components/Section";
 import { useT } from "../components/Preferences";
+import { useSearchParam } from "../lib/use-client";
 
 const GITHUB_URL = "https://github.com/edonamulaj0/e-studenti";
 const INSTAGRAM_URL = "https://www.instagram.com/estudenti.hub";
@@ -85,16 +86,13 @@ function useContributors() {
 function ContactForm() {
   const t = useT();
   const [senderName, setSenderName] = useState("");
-  const [subject, setSubject] = useState(SUBJECTS[0]);
+  // Links elsewhere can pick the subject, e.g. ?subject=Bashkëpunim#kontakt
+  const requested = useSearchParam("subject");
+  const [chosenSubject, setSubject] = useState(null);
+  const subject = chosenSubject ?? (SUBJECTS.includes(requested) ? requested : SUBJECTS[0]);
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
-
-  // Links elsewhere can pick the subject, e.g. ?subject=Bashkëpunim#kontakt
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("subject");
-    if (requested && SUBJECTS.includes(requested)) setSubject(requested);
-  }, []);
 
   const submit = async (event) => {
     event.preventDefault();

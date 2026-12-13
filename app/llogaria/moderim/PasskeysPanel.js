@@ -4,12 +4,20 @@ import { useCallback, useEffect, useState } from "react";
 import { Fingerprint, KeyRound, Trash2 } from "lucide-react";
 import { WORKER_URL } from "../../lib/worker-url";
 import { passkeysSupported, registerPasskey } from "../../lib/passkeys";
+import { useClientValue } from "../../lib/use-client";
 import { useT } from "../../components/Preferences";
 
 /**
  * The moderator's passkeys. With at least one registered, signing in takes the
  * emailed code and then the passkey; with none, the code alone.
  */
+async function fetchPasskeys() {
+  const res = await fetch(`${WORKER_URL}/?action=passkeys`, { credentials: "include" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Lista nuk u ngarkua.");
+  return data.passkeys || [];
+}
+
 export default function PasskeysPanel() {
   const t = useT();
   const [passkeys, setPasskeys] = useState([]);
@@ -18,24 +26,18 @@ export default function PasskeysPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [supported, setSupported] = useState(true);
+  const supported = useClientValue(passkeysSupported, true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`${WORKER_URL}/?action=passkeys`, { credentials: "include" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Lista nuk u ngarkua.");
-      setPasskeys(data.passkeys || []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    () =>
+      fetchPasskeys()
+        .then(setPasskeys)
+        .catch((err) => setError(err.message))
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
-    setSupported(passkeysSupported());
     load();
   }, [load]);
 
@@ -48,6 +50,7 @@ export default function PasskeysPanel() {
       await registerPasskey(name.trim());
       setName("");
       setNotice("Passkey u shtua. Herën tjetër që hyni, pas kodit do t'ju kërkohet ky passkey.");
+      setLoading(true);
       await load();
     } catch (err) {
       setError(err.message || "Passkey nuk u shtua.");
@@ -68,6 +71,7 @@ export default function PasskeysPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Veprimi dështoi.");
+      setLoading(true);
       await load();
     } catch (err) {
       setError(err.message);

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { DEFAULT_LANG, translate } from "../lib/i18n";
 
 const LANG_KEY = "estudenti-lang";
@@ -16,25 +16,29 @@ const PreferencesContext = createContext({
 /** Runs before first paint (inlined in <head>) so the saved theme and language never flash. */
 export const PREFERENCES_SCRIPT = `try{var d=document.documentElement,t=localStorage.getItem("${THEME_KEY}");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;var l=localStorage.getItem("${LANG_KEY}");if(l==="en"||l==="sq")d.lang=l}catch(e){}`;
 
-export default function PreferencesProvider({ children }) {
-  const [lang, setLangState] = useState(DEFAULT_LANG);
-  const [theme, setThemeState] = useState("light");
+// The <html> element is the single source of truth: the head script sets it
+// from storage before first paint, and the setters below change it.
+const listeners = new Set();
+const subscribe = (listener) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const notify = () => listeners.forEach((listener) => listener());
+const readLang = () => {
+  const lang = document.documentElement.lang;
+  return lang === "en" || lang === "sq" ? lang : DEFAULT_LANG;
+};
+const readTheme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 
-  // Read what the head script applied. Doing it after mount keeps the first client render
-  // identical to the prerendered Albanian/light HTML, so hydration never mismatches.
-  useEffect(() => {
-    setThemeState(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-    try {
-      const saved = localStorage.getItem(LANG_KEY);
-      if (saved === "en" || saved === "sq") setLangState(saved);
-    } catch {
-      /* storage can be unavailable */
-    }
-  }, []);
+export default function PreferencesProvider({ children }) {
+  // Prerendering and hydration use Albanian/light, so they match the static HTML;
+  // React then re-renders with what the head script applied.
+  const lang = useSyncExternalStore(subscribe, readLang, () => DEFAULT_LANG);
+  const theme = useSyncExternalStore(subscribe, readTheme, () => "light");
 
   const setLang = useCallback((next) => {
-    setLangState(next);
     document.documentElement.lang = next;
+    notify();
     try {
       localStorage.setItem(LANG_KEY, next);
     } catch {
@@ -43,8 +47,8 @@ export default function PreferencesProvider({ children }) {
   }, []);
 
   const setTheme = useCallback((next) => {
-    setThemeState(next);
     document.documentElement.dataset.theme = next;
+    notify();
     try {
       localStorage.setItem(THEME_KEY, next);
     } catch {
