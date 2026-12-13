@@ -1,138 +1,89 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { fetchCurrentUser } from "../lib/auth";
+import { NAV_GROUPS } from "../lib/navigation";
 import { useT } from "./Preferences";
-import { VIBER_URL } from "./ViberIcon";
 
 const INSTAGRAM_URL = "https://www.instagram.com/estudenti.hub";
+const GITHUB_URL = "https://github.com/edonamulaj0/e-studenti";
 
-const platformaLinks = [
-  { href: "/", label: "Ballina" },
-  { href: "/universitetet", label: "Universitetet" },
-  { href: "/materialet", label: "Materialet" },
-  { href: "/kerkesat", label: "Kërkesat" },
-  { href: "/erasmus", label: "Erasmus+" },
-  { href: "/informacione", label: "Rreth nesh" },
-];
+const linkClass = "block py-1 text-white/80 transition-colors hover:text-white";
+const headingClass = "mb-2 text-xs font-semibold uppercase tracking-widest text-white/60";
 
-const accountLinks = [
-  { href: "/llogaria/ngarko", label: "Ngarko material" },
-  { href: "/llogaria/materiale-e-mia", label: "Materialet e mia" },
-];
-
-const linkClass =
-  "block rounded-lg py-0.5 transition-colors hover:text-white";
-const headingClass =
-  "text-xs font-semibold uppercase tracking-widest text-white/65";
-
+/** The same four sections as the navbar, then the legal pages and our other channels. */
 export default function Footer() {
   const t = useT();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-
-  useEffect(() => {
-    const syncAuth = () => {
-      fetchCurrentUser().then((user) => setIsLoggedIn(!!user));
-    };
-    syncAuth();
-    window.addEventListener("srh-auth-change", syncAuth);
-    return () => window.removeEventListener("srh-auth-change", syncAuth);
-  }, []);
-
   return (
-    <footer className="relative overflow-hidden border-t border-white/10 bg-ink text-white">
-      <div className="relative z-10 mx-auto max-w-7xl px-6 py-10 md:px-12">
-        <div className="grid gap-8 md:grid-cols-[auto_1fr_auto] md:items-start">
-          <Link
-            href="/"
-            className="flex h-28 w-28 items-center justify-center rounded-3xl p-3 md:h-32 md:w-32"
-            aria-label="E-Studenti"
-          >
-            <img
-              src="/logo-footer.webp"
-              alt=""
-              aria-hidden="true"
-              width={272}
-              height={384}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-auto shrink-0 object-contain"
-            />
-          </Link>
+    <footer className="border-t border-white/10 bg-ink text-white">
+      <div className="px-6 py-14 md:px-12">
+        <div className="mx-auto max-w-7xl">
+          <div className="grid gap-12 lg:grid-cols-[1fr_2fr]">
+            <div className="max-w-sm">
+              <Link href="/" className="flex items-center gap-3">
+                <img
+                  src="/logo-footer.webp"
+                  alt=""
+                  aria-hidden="true"
+                  width={272}
+                  height={384}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-12 w-auto shrink-0"
+                />
+                <span className="font-display text-3xl font-bold tracking-tight">E-Studenti</span>
+              </Link>
+              <p className="mt-4 text-sm leading-relaxed text-white/70">
+                {t("Platformë komunitare për studentët e universiteteve dhe kolegjeve në Kosovë. Jo e lidhur zyrtarisht me asnjë universitet.")}
+              </p>
+            </div>
 
-          <div className="max-w-sm">
-            <Link href="/" className="font-display text-3xl font-bold tracking-tight">
-              E-Studenti
-            </Link>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-white/60">
-              {t("Platformë komunitare për materiale studimore dhe burime të dobishme për studentët e UP-së.")}
-            </p>
-            <p className="mt-5 text-xs font-medium text-white/70">
-              © 2026 E-Studenti.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-8 text-sm sm:grid-cols-3">
-            <div className="space-y-2">
-              <p className={headingClass}>Platforma</p>
-              {platformaLinks.map((link) => (
-                <Link key={link.href} href={link.href} className={linkClass}>
-                  {t(link.label)}
-                </Link>
+            <div className="grid grid-cols-2 gap-8 text-sm sm:grid-cols-4">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.key}>
+                  <p className={headingClass}>{t(group.label)}</p>
+                  <ul>
+                    {group.links.map((link) => (
+                      <li key={link.href}>
+                        {link.external ? (
+                          <a href={link.href} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                            {t(link.label)}
+                          </a>
+                        ) : (
+                          <Link href={link.href} className={linkClass}>
+                            {t(link.label)}
+                          </Link>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <p className={headingClass}>{t("Komuniteti")}</p>
-              <a
-                href={INSTAGRAM_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={linkClass}
-              >
-                Instagram
-              </a>
-              <a
-                href={VIBER_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={linkClass}
-              >
-                Viber
-              </a>
-              <a
-                href="https://github.com/edonamulaj0/e-studenti"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={linkClass}
-              >
-                GitHub
-              </a>
-            </div>
-
-            <div className="space-y-5">
-              <div className="space-y-2">
-                <p className={headingClass}>{t("Llogaria")}</p>
-                {accountLinks.map((link) => (
-                  <Link
-                    key={link.href}
-                    href={isLoggedIn ? link.href : "/llogaria/regjistrohu"}
-                    className={linkClass}
-                  >
-                    {t(link.label)}
-                  </Link>
-                ))}
-              </div>
-              <div className="space-y-2">
-                <p className={headingClass}>{t("Ligjore")}</p>
-                <Link href="/privatesia" className={linkClass}>
+          <div className="mt-12 flex flex-col gap-4 border-t border-white/10 pt-6 text-sm text-white/70 md:flex-row md:items-center md:justify-between">
+            <p>© 2026 E-Studenti</p>
+            <ul className="flex flex-wrap gap-x-6 gap-y-2">
+              <li>
+                <Link href="/privatesia" className="transition-colors hover:text-white">
                   {t("Politika e privatësisë")}
                 </Link>
-                <Link href="/kushtet" className={linkClass}>
+              </li>
+              <li>
+                <Link href="/kushtet" className="transition-colors hover:text-white">
                   {t("Kushtet e shërbimit")}
                 </Link>
-              </div>
-            </div>
+              </li>
+              <li>
+                <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-white">
+                  Instagram
+                </a>
+              </li>
+              <li>
+                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-white">
+                  GitHub
+                </a>
+              </li>
+            </ul>
           </div>
         </div>
       </div>

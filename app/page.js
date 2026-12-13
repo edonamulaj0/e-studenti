@@ -2,6 +2,7 @@ import HomeClient from "./home-client";
 import { fetchMaterialsPage } from "./lib/fetch-materials";
 import { getFacultyName } from "./lib/material-options";
 import JsonLd, { organizationJsonLd, websiteJsonLd } from "./components/JsonLd";
+import { programmes, universities } from "./lib/directory";
 
 export const metadata = {
   title: {
@@ -16,9 +17,9 @@ export const metadata = {
 };
 
 export default async function Home() {
-  // Real, recent uploads for the hero card; if the API is unreachable at build
-  // time the card is simply omitted.
-  const data = await fetchMaterialsPage({ page: 1, limit: 3 });
+  // Real, recent uploads for the "Të rejat" list; if the API is unreachable at build
+  // time the list shows its empty note.
+  const data = await fetchMaterialsPage({ page: 1, limit: 4 });
   const latest = (data?.materials || [])
     .filter((material) => material.slug)
     .map((material) => ({
@@ -29,11 +30,18 @@ export default async function Home() {
       subject: material.subject,
     }));
 
+  // Figures for the home page, counted from the data the site already ships.
+  const stats = {
+    universities: universities.length,
+    programmes: programmes.length,
+    materials: data?.pagination?.total || 0,
+  };
+
   return (
     <>
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
-      <HomeClient latest={latest} />
+      <HomeClient latest={latest} stats={stats} />
     </>
   );
 }
