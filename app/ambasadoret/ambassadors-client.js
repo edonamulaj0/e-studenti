@@ -31,6 +31,31 @@ const GAINS = [
   "Bëhesh pjesë e ekipit që vendos çfarë shtohet më pas në faqe.",
 ];
 
+/** A card that opens the ambassador's LinkedIn in a new tab when they have one, otherwise `href`. */
+function CardLink({ person, href, className, children }) {
+  if (person?.linkedin) {
+    return (
+      <a
+        href={person.linkedin}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`group relative pr-20 ${className}`}
+      >
+        {children}
+        <span className="absolute right-3 top-3 inline-flex items-center gap-0.5 text-xs font-bold text-gray-500 transition-colors group-hover:text-burgundy-600">
+          LinkedIn
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+        </span>
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 function ViberButton({ label }) {
   const t = useT();
   return (
@@ -109,7 +134,8 @@ export default function AmbassadorsClient() {
                   const person = byFaculty.get(faculty.code);
                   return (
                     <li key={faculty.code}>
-                      <Link
+                      <CardLink
+                        person={person}
                         href={unitHref(DEFAULT_UNIVERSITY, faculty.code.toLowerCase())}
                         className={`flex h-full min-h-[76px] flex-col justify-center rounded-2xl border p-4 transition-colors hover:border-burgundy-600 ${
                           person ? "border-gray-200 bg-surface" : "border-dashed border-gray-300"
@@ -119,7 +145,7 @@ export default function AmbassadorsClient() {
                         <span className={`mt-1 text-sm ${person ? "font-semibold text-burgundy-600" : "text-gray-500"}`}>
                           {person ? who(person) : t("Kërkojmë ambasador")}
                         </span>
-                      </Link>
+                      </CardLink>
                     </li>
                   );
                 })}
@@ -132,7 +158,8 @@ export default function AmbassadorsClient() {
               <ul className="grid auto-rows-fr gap-3 sm:grid-cols-2">
                 {elsewhere.map((person) => (
                   <li key={`${person.university}-${person.name}`}>
-                    <Link
+                    <CardLink
+                      person={person}
                       href={universityHref(person.university)}
                       className="flex h-full min-h-[76px] flex-col justify-center rounded-2xl border border-gray-200 bg-surface p-4 transition-colors hover:border-burgundy-600"
                     >
@@ -140,7 +167,7 @@ export default function AmbassadorsClient() {
                         {plainName(getUniversity(person.university))}
                       </span>
                       <span className="mt-1 text-sm font-semibold text-burgundy-600">{who(person)}</span>
-                    </Link>
+                    </CardLink>
                   </li>
                 ))}
                 <li className="flex min-h-[76px] flex-col justify-center rounded-2xl border border-dashed border-gray-300 p-4">
