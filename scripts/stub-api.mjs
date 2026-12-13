@@ -70,6 +70,22 @@ export function handleStubApi(req, res) {
   if (action === "material-rating") return res.end(JSON.stringify({ helpful: 2, unhelpful: 0, mine: null }));
   if (action === "me") return res.end(JSON.stringify({ user: null }));
   if (action === "requests") return res.end(JSON.stringify({ requests: [], pagination: { page: 1, total: 0, hasNextPage: false } }));
+  if (action === "erasmus") {
+    const day = (offset) => new Date(Date.now() + offset * 86400_000).toISOString().slice(0, 10);
+    return res.end(JSON.stringify({
+      calls: [
+        { id: 1, university: "universiteti-isa-boletini-mitrovice", title: "Mobilitet studentor Erasmus+ në Eskişehir Technical University, Turqi", url: "https://umib.net/a/", host: "Eskişehir Technical University", country: "Turqi", published_on: day(-5), deadline: day(20), note: null },
+        { id: 2, university: "universiteti-i-prishtines-hasan-prishtina", title: "Hapet thirrja për bursa Erasmus+ në Sapienza University of Rome", url: "https://uni-pr.edu/b", host: "Sapienza University of Rome", country: "Itali", published_on: day(-8), deadline: null, note: "2 vende" },
+        { id: 3, university: "universiteti-i-prishtines-hasan-prishtina", title: "Erasmus+ në Universitetin e Gracit, Austri", url: "https://uni-pr.edu/c", host: "University of Graz", country: "Austri", published_on: day(-40), deadline: day(-3), note: null },
+      ],
+      programmes: [
+        { project_id: "101325621", name: "European Master's in Sexology", acronym: "EMSEX", site_url: "https://www.emsex.eu/" },
+        { project_id: "101325330", name: "Erasmus Mundus Master of Science in HVDC and Converter-based Power Systems Engineering", acronym: "DCMAPS", site_url: "https://www.dcmaps.eu/" },
+      ],
+      calls_checked_at: `${day(0)} 05:41:00`,
+      programmes_checked_at: `${day(-2)} 05:41:00`,
+    }));
+  }
   res.end("{}");
 }
 

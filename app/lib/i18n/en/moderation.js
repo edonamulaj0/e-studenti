@@ -126,6 +126,41 @@ const translations = {
   "Vlerësimet": "Ratings",
   "Materialet që të paktën 3 studentë i shënuan si të padobishme, më shumë se sa i shënuan të dobishme. Shikojini: mund të jenë të gabuara, të palexueshme ose në vendin e gabuar.": "Materials that at least 3 students marked as not useful, and more than marked them useful. Check them: they may be wrong, unreadable or in the wrong place.",
   "Asnjë material me vlerësim të dobët.": "No poorly rated materials.",
+  // Erasmus
+  "Erasmus": "Erasmus",
+  "Burimet që lexohen automatikisht": "Sources read automatically",
+  "{n} me problem": "{n} with problems",
+  "Ende pa u lexuar": "Not read yet",
+  "e fundit me sukses {date}": "last success {date}",
+  "{n} njoftime · {date}": "{n} posts · {date}",
+  "Lexohen çdo mëngjes. UP, UBT dhe universitetet e tjera shtohen me dorë më poshtë.":
+    "Read every morning. UP, UBT and other universities are added by hand below.",
+  "Shto një thirrje": "Add a call",
+  "Për thirrjet nga UP, UBT (Facebook) ose universitete që nuk lexohen automatikisht. Publikohet menjëherë.":
+    "For calls from UP, UBT (Facebook) or universities that are not read automatically. Published at once.",
+  "Gjetur automatikisht. Kontrolloni thirrjen, plotësoni afatin dhe universitetin pritës nëse mungojnë, pastaj publikojeni.":
+    "Found automatically. Check the call, fill in the deadline and host university if missing, then publish it.",
+  "Asnjë thirrje në pritje.": "No calls waiting.",
+  "Hap faqen": "Open the page",
+  "Në faqe": "On the site",
+  "Asnjë thirrje e publikuar.": "No published calls.",
+  "Hiqe nga faqja": "Take off the site",
+  "Hidhe poshtë": "Dismiss",
+  "Publiko": "Publish",
+  "Lidhja e thirrjes": "Link to the call",
+  "Universiteti pritës": "Host university",
+  "Publikuar më": "Published on",
+  "Afati": "Deadline",
+  "Shënim (opsional)": "Note (optional)",
+  "Thirrja u publikua.": "The call was published.",
+  "Thirrja u hodh poshtë.": "The call was dismissed.",
+  "Ndryshimet u ruajtën.": "Changes saved.",
+  "Thirrja u hoq nga faqja.": "The call was taken off the site.",
+  "Ruajtja dështoi.": "Saving failed.",
+  "Zgjidhni universitetin.": "Choose the university.",
+  "Titulli duhet të jetë 5–300 karaktere.": "The title must be 5–300 characters.",
+  "Kjo thirrje është shtuar tashmë. Gjeni dhe ndryshoni atë ekzistuese.": "This call has already been added. Find and edit the existing one.",
+  "Thirrja nuk u gjet.": "The call was not found.",
 };
 
 export default translations;

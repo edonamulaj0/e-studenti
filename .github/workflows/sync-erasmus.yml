@@ -1,0 +1,54 @@
+name: Sync Erasmus calls
+
+# Reads Erasmus+ calls from universities' own websites (shared/erasmus.mjs)
+# and stores new ones in D1 as drafts for the moderator; on Mondays it also
+# refreshes the Erasmus Mundus catalogue. A site that fails is recorded and
+# shown in the moderation panel (Moderim → Erasmus); the run itself fails only
+# when every site does, which points at the sync rather than a site.
+on:
+  schedule:
+    - cron: "41 5 * * *" # every day 05:41 UTC
+  workflow_dispatch:
+    inputs:
+      mundus:
+        description: "Also refresh the Erasmus Mundus catalogue"
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync-erasmus
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: cloudflare-worker/package-lock.json
+      # Only wrangler is needed, which the Worker's dependencies provide.
+      - run: npm ci --prefix cloudflare-worker
+
+      - name: Sync
+        env:
+          MUNDUS_INPUT: ${{ inputs.mundus }}
+        run: |
+          args=""
+          if [ "$(date -u +%u)" = "1" ] || [ "$MUNDUS_INPUT" = "true" ]; then
+            args="--mundus"
+          fi
+          node scripts/sync-erasmus.mjs $args

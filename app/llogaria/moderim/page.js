@@ -27,6 +27,7 @@ import {
   Fingerprint,
   SearchX,
   ThumbsDown,
+  Globe,
 } from "lucide-react";
 import { WORKER_URL, materialViewUrl } from "../../lib/worker-url";
 import { safeHref } from "../../lib/file-preview";
@@ -35,6 +36,7 @@ import RetypePanel from "./RetypePanel";
 import PasskeysPanel from "./PasskeysPanel";
 import SearchMissesPanel from "./SearchMissesPanel";
 import LowRatedPanel from "./LowRatedPanel";
+import ErasmusPanel from "./ErasmusPanel";
 import { fetchCurrentUser } from "../../lib/auth";
 import { getFacultyName } from "../../lib/material-options";
 import { universityShort } from "../../lib/placement";
@@ -67,6 +69,7 @@ function ModerimPage() {
     if (t === "siguria") return "siguria";
     if (t === "kerkimet") return "kerkimet";
     if (t === "vleresimet") return "vleresimet";
+    if (t === "erasmus") return "erasmus";
     return "raportet";
   });
   const [ready, setReady] = useState(false);
@@ -114,6 +117,9 @@ function ModerimPage() {
   const [subjectFilter, setSubjectFilter] = useState("");
   const [renaming, setRenaming] = useState(null);
   const [renameTo, setRenameTo] = useState("");
+
+  // ── Erasmus: drafts waiting, counted on the tab ─────────────────────────
+  const [erasmusDrafts, setErasmusDrafts] = useState(0);
 
   const LIMIT = 50;
   const totalPages = Math.max(1, Math.ceil(materialsTotal / LIMIT));
@@ -385,6 +391,12 @@ function ModerimPage() {
   useEffect(() => {
     if (ready && tab !== "pritje") loadPending();
     if (ready && tab !== "mesazhe") loadMessages();
+    if (ready && tab !== "erasmus") {
+      fetch(`${WORKER_URL}/?action=moderator-erasmus`, { credentials: "include" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => data && setErasmusDrafts((data.drafts || []).length))
+        .catch(() => {});
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- prefetches the tab counts once, after the moderator check
   }, [ready]);
 
@@ -549,6 +561,15 @@ function ModerimPage() {
             <ThumbsDown className="h-4 w-4" />
             {t("Vlerësimet")}
           </button>
+          <button type="button" onClick={() => setTab("erasmus")} className={tabCls("erasmus")}>
+            <Globe className="h-4 w-4" />
+            {t("Erasmus")}
+            {erasmusDrafts > 0 && (
+              <span className="rounded-full bg-warning-amber/20 px-1.5 py-0.5 text-xs font-bold text-warning-text">
+                {erasmusDrafts}
+              </span>
+            )}
+          </button>
           <button type="button" onClick={() => setTab("siguria")} className={tabCls("siguria")}>
             <Fingerprint className="h-4 w-4" />
             {t("Siguria")}
@@ -706,6 +727,7 @@ function ModerimPage() {
         {tab === "siguria" && <PasskeysPanel />}
 
         {tab === "kerkimet" && <SearchMissesPanel />}
+        {tab === "erasmus" && <ErasmusPanel onCountChange={setErasmusDrafts} />}
 
         {tab === "vleresimet" && <LowRatedPanel />}
 
