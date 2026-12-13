@@ -3,10 +3,11 @@
 import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bell, FileText, LogOut, Plus, PackageCheck, ShieldAlert, Eye, Download } from "lucide-react";
+import { FileText, Plus, PackageCheck, Eye, Download } from "lucide-react";
 import { WORKER_URL, materialViewUrl } from "../../lib/worker-url";
-import { fetchCurrentUser, logout, setUser as setSessionUser } from "../../lib/auth";
+import { fetchCurrentUser, setUser as setSessionUser } from "../../lib/auth";
 import ModalOverlay from "../../components/ModalOverlay";
+import Pager from "../../components/Pager";
 import { getFacultyName } from "../../lib/material-options";
 import { formatStatCount } from "../../lib/track-material";
 import { useT } from "../../components/Preferences";
@@ -57,6 +58,8 @@ async function fetchMyMaterials(currentUser) {
   return all.filter((m) => String(m.userId) === String(currentUser.id));
 }
 
+const PAGE_SIZE = 12;
+
 function MaterialeEMiaPage() {
   const router = useRouter();
   const t = useT();
@@ -72,6 +75,7 @@ function MaterialeEMiaPage() {
   const [confirmEmail, setConfirmEmail] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
@@ -152,60 +156,28 @@ function MaterialeEMiaPage() {
   const totalViews = published.reduce((sum, material) => sum + material.view_count, 0);
   const totalDownloads = published.reduce((sum, material) => sum + material.download_count, 0);
 
-  const doLogout = async () => {
-    setAccountMessage("");
-    if (await logout()) {
-      router.push("/");
-    } else {
-      setAccountMessage("Dalja dështoi. Kontrolloni lidhjen dhe provoni përsëri.");
-    }
+  const totalPages = Math.max(1, Math.ceil(materials.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const firstIndex = (currentPage - 1) * PAGE_SIZE;
+  const pageMaterials = materials.slice(firstIndex, firstIndex + PAGE_SIZE);
+
+  const goToPage = (next) => {
+    const clamped = Math.min(Math.max(1, next), totalPages);
+    if (clamped === currentPage) return;
+    setPage(clamped);
+    document.getElementById("my-materials")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
     <div className="bg-srh-paper px-4 py-12">
       <div className="container mx-auto max-w-6xl">
-        <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h1 className="font-playfair text-4xl md:text-5xl font-black text-srh-navy">
-              {t("Mirësevini, {name}!", { name: user?.name || t("student") })}
-            </h1>
-            <p className="mt-2 text-srh-navy/70">
-              {t("Këtu mund t’i shihni dhe ndryshoni materialet që keni ngarkuar.")}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {user?.is_moderator && (
-              <Link
-                href="/llogaria/moderim"
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-warning-amber/60 px-5 py-3 font-bold text-warning-text hover:bg-warning-amber/10"
-              >
-                <ShieldAlert className="h-5 w-5" />
-                {t("Moderim")}
-              </Link>
-            )}
-            <Link
-              href="/llogaria/ngarko"
-              className="inline-flex items-center gap-2 rounded-xl bg-srh-crimson px-5 py-3 font-bold text-white hover:bg-burgundy-700"
-            >
-              <Plus className="h-5 w-5" />
-              {t("Shto material të ri")}
-            </Link>
-            <Link
-              href="/llogaria/ndjekjet"
-              className="inline-flex items-center gap-2 rounded-xl border-2 border-srh-cream px-5 py-3 font-bold text-srh-navy hover:bg-srh-cream"
-            >
-              <Bell className="h-5 w-5" aria-hidden />
-              {t("Lëndët që ndiqni")}
-            </Link>
-            <button
-              type="button"
-              onClick={doLogout}
-              className="inline-flex items-center gap-2 rounded-xl border-2 border-srh-navy px-5 py-3 font-bold text-srh-navy hover:bg-srh-navy hover:text-white"
-            >
-              <LogOut className="h-5 w-5" />
-              {t("Dil")}
-            </button>
-          </div>
+        <header className="mb-8">
+          <h1 className="font-playfair text-4xl md:text-5xl font-black text-srh-navy">
+            {t("Mirësevini, {name}!", { name: user?.name || t("student") })}
+          </h1>
+          <p className="mt-2 text-srh-navy/70">
+            {t("Këtu mund t’i shihni dhe ndryshoni materialet që keni ngarkuar.")}
+          </p>
         </header>
 
         {linkedCount > 0 && (
@@ -242,6 +214,10 @@ function MaterialeEMiaPage() {
             <p className="mt-2 text-srh-navy/70">
               {t("Ngarkoni materialin e parë për ta ndarë me komunitetin.")}
             </p>
+            <Link href="/llogaria/ngarko" className="btn-primary mt-6">
+              <Plus className="h-5 w-5" aria-hidden />
+              {t("Ngarko material")}
+            </Link>
           </div>
         )}
 
@@ -278,8 +254,8 @@ function MaterialeEMiaPage() {
         )}
 
         {!loading && materials.length > 0 && (
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {materials.map((material) => (
+          <div id="my-materials" className="grid scroll-mt-24 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {pageMaterials.map((material) => (
               <article
                 key={material.id}
                 className="rounded-2xl border border-srh-cream bg-surface p-6 shadow-sm"
@@ -341,6 +317,20 @@ function MaterialeEMiaPage() {
               </article>
             ))}
           </div>
+        )}
+
+        {!loading && (
+          <Pager
+            page={currentPage}
+            totalPages={totalPages}
+            onChange={goToPage}
+            label={t("Faqosja e materialeve")}
+            summary={t("Shfaqen {from}-{to} nga {total} materiale", {
+              from: firstIndex + 1,
+              to: firstIndex + pageMaterials.length,
+              total: materials.length,
+            })}
+          />
         )}
 
         {!loading && user && (

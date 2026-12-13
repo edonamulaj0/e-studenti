@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, ExternalLink, Globe, GraduationCap, Search } from "lucide-react";
+import Pager from "../components/Pager";
 import { useT } from "../components/Preferences";
 import { MUNDUS_CATALOGUE_URL, deadlineState, formatDay, todayIso } from "../lib/erasmus";
 import { compareText } from "../lib/directory";
@@ -196,13 +197,6 @@ function CallsView({ calls, checkedAt }) {
 
 const MUNDUS_PAGE_SIZE = 20;
 
-/** Up to five page numbers around the current one. */
-function pageWindow(current, total) {
-  const start = Math.max(1, Math.min(current - 2, total - 4));
-  const end = Math.min(total, start + 4);
-  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
-}
-
 function MundusView({ programmes, checkedAt }) {
   const t = useT();
   const [q, setQ] = useState("");
@@ -278,53 +272,17 @@ function MundusView({ programmes, checkedAt }) {
         </ul>
       )}
 
-      {totalPages > 1 && (
-        <nav
-          className="mt-8 flex flex-col items-center justify-between gap-4 sm:flex-row"
-          aria-label={t("Faqosja e programeve")}
-        >
-          <p className="text-sm font-semibold text-gray-600">
-            {t("Shfaqen {from}-{to} nga {total} programe", {
-              from: from + 1,
-              to: from + pageItems.length,
-              total: shown.length,
-            })}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => goToPage(current - 1)}
-              disabled={current <= 1}
-              className="btn-outline min-h-[42px] px-4 py-2 disabled:opacity-40"
-            >
-              {t("Më parë")}
-            </button>
-            {pageWindow(current, totalPages).map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => goToPage(n)}
-                className={`min-h-[42px] min-w-[42px] rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
-                  n === current
-                    ? "bg-burgundy-600 text-white shadow-sm"
-                    : "border border-gray-200 bg-surface text-navy-900 hover:border-burgundy-600 hover:text-burgundy-600"
-                }`}
-                aria-current={n === current ? "page" : undefined}
-              >
-                {n}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => goToPage(current + 1)}
-              disabled={current >= totalPages}
-              className="btn-outline min-h-[42px] px-4 py-2 disabled:opacity-40"
-            >
-              {t("Tjetra")}
-            </button>
-          </div>
-        </nav>
-      )}
+      <Pager
+        page={current}
+        totalPages={totalPages}
+        onChange={goToPage}
+        label={t("Faqosja e programeve")}
+        summary={t("Shfaqen {from}-{to} nga {total} programe", {
+          from: from + 1,
+          to: from + pageItems.length,
+          total: shown.length,
+        })}
+      />
 
       <p className="mt-8 text-sm text-gray-600">
         {t("Burimi:")}{" "}
