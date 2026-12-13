@@ -12,7 +12,7 @@ import { WORKER_URL } from "../lib/worker-url";
 
 const DEADLINE_STYLES = {
   open: "bg-success-green/15 text-success-text",
-  closed: "bg-gray-100 text-gray-500",
+  closed: "bg-gray-200 text-gray-600",
   unknown: "bg-info-blue/10 text-info-text",
 };
 
@@ -33,26 +33,29 @@ function CallCard({ call, today }) {
     state === "open"
       ? t("Afati: {date}", { date: formatDay(call.deadline) })
       : state === "closed"
-        ? t("Afati ka kaluar")
+        ? t("E skaduar më {date}", { date: formatDay(call.deadline) })
         : t("Afati: shih thirrjen");
+  const closed = state === "closed";
   return (
     <li>
       <a
         href={call.url}
         target="_blank"
         rel="noopener noreferrer"
-        className={`group flex h-full flex-col rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-burgundy-600/40 hover:shadow-md ${
-          state === "closed" ? "opacity-70" : ""
+        className={`group flex h-full flex-col rounded-2xl border p-5 transition-all ${
+          closed
+            ? "border-gray-200 bg-gray-100 hover:border-gray-300"
+            : "border-gray-200 bg-surface shadow-sm hover:-translate-y-0.5 hover:border-burgundy-600/40 hover:shadow-md"
         }`}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-          <span className="text-burgundy-600">{call.country ? t(call.country) : t("Erasmus+")}</span>
+          <span className={closed ? "text-gray-500" : "text-burgundy-600"}>{call.country ? t(call.country) : t("Erasmus+")}</span>
           <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${DEADLINE_STYLES[state]}`}>
             <CalendarClock className="h-3.5 w-3.5" aria-hidden />
             {label}
           </span>
         </div>
-        <h3 className="font-display text-lg font-bold leading-snug text-navy-900 group-hover:text-burgundy-600">
+        <h3 className={`font-display text-lg font-bold leading-snug group-hover:text-burgundy-600 ${closed ? "text-gray-600" : "text-navy-900"}`}>
           {call.host || call.title}
         </h3>
         {call.host && <p className="mt-1 line-clamp-2 text-sm text-gray-600">{call.title}</p>}
@@ -65,7 +68,7 @@ function CallCard({ call, today }) {
           ) : (
             <span />
           )}
-          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold text-burgundy-600">
+          <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold ${closed ? "text-gray-600" : "text-burgundy-600"}`}>
             {t("Hap thirrjen")}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </span>
@@ -81,7 +84,6 @@ function CallsView({ calls, checkedAt }) {
   const [q, setQ] = useState("");
   const [university, setUniversity] = useState("");
   const [country, setCountry] = useState("");
-  const [showClosed, setShowClosed] = useState(false);
 
   const universities = useMemo(
     () => [...new Set(calls.map((c) => c.university))].sort((a, b) => compareText(universityName(a), universityName(b))),
@@ -96,7 +98,6 @@ function CallsView({ calls, checkedAt }) {
   const groups = useMemo(() => {
     const shown = calls.filter(
       (c) =>
-        (showClosed || deadlineState(c.deadline, today) !== "closed") &&
         (!university || c.university === university) &&
         (!country || c.country === country) &&
         matchesSearch(q, c.title, c.host, c.country, universityName(c.university))
@@ -109,7 +110,7 @@ function CallsView({ calls, checkedAt }) {
     return [...byUniversity.entries()]
       .map(([slug, items]) => ({ slug, name: universityName(slug) || slug, items: items.sort((a, b) => byDeadline(a, b, today)) }))
       .sort((a, b) => compareText(a.name, b.name));
-  }, [calls, q, university, country, showClosed, today]);
+  }, [calls, q, university, country, today]);
 
   return (
     <>
@@ -145,11 +146,10 @@ function CallsView({ calls, checkedAt }) {
 
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
         {checkedAt ? <p>{t("Kontrolluar më {date}", { date: formatDay(checkedAt) })}</p> : <span />}
-        {closedCount > 0 && (
-          <label className="inline-flex cursor-pointer items-center gap-2 font-semibold">
-            <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="h-4 w-4" />
-            {t("Shfaq edhe thirrjet e mbyllura ({n})", { n: closedCount })}
-          </label>
+        {calls.length > 0 && (
+          <p className="font-semibold">
+            {t("{open} të hapura · {closed} të skaduara", { open: calls.length - closedCount, closed: closedCount })}
+          </p>
         )}
       </div>
 

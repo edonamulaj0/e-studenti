@@ -232,14 +232,13 @@ describe("search", () => {
 });
 
 describe("erasmus", () => {
-  it("groups open calls by university, hides closed ones until asked, and lists Mundus programmes", async () => {
+  it("groups calls by university, marks expired ones, and lists Mundus programmes", async () => {
     const { page, problems } = await open("/erasmus");
     await page.getByRole("heading", { name: "Universiteti i Prishtinës Hasan Prishtina" }).waitFor({ timeout: 10000 });
     assert.equal(await page.getByRole("heading", { name: "Universiteti Isa Boletini, Mitrovicë" }).count(), 1);
-    assert.equal(await page.getByText("University of Graz").count(), 0);
-    await page.getByLabel(/Shfaq edhe thirrjet e mbyllura/).check();
+    // The expired call is shown, after the open ones, and marked.
     await page.getByText("University of Graz").waitFor({ timeout: 5000 });
-    assert.equal(await page.getByText("Afati ka kaluar").count(), 1);
+    assert.equal(await page.getByText(/^E skaduar më/).count(), 1);
     await page.getByRole("tab", { name: "Bursat Erasmus Mundus" }).click();
     await page.getByText("European Master's in Sexology").waitFor({ timeout: 5000 });
     assert.match(page.url(), /#mundus$/);
