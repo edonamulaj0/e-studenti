@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../lib/use-focus-trap";
+import { useClientValue, useLatest } from "../lib/use-client";
 
 /**
  * Portal-mounted backdrop for dialogs. While open it:
@@ -20,14 +21,10 @@ export default function ModalOverlay({
   align = "center",
   className = "",
 }) {
-  const [mounted, setMounted] = useState(false);
+  // Portals need document.body, which only exists after hydration.
+  const mounted = useClientValue(() => true, false);
   const overlayRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const onCloseRef = useLatest(onClose);
 
   useEffect(() => {
     if (!open) return undefined;

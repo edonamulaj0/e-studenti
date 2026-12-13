@@ -52,7 +52,9 @@ one preview/archive modal a page of cards shares.
 `users` · `verification_codes` · `materials` (+ `status`, `content_hash`,
 `client_upload_id`) · `reports` · `resource_links` (moderated external links) ·
 `material_stat_events` (one row per visitor, material and day) · `site_stats`
-(cached aggregates) · `rate_limits` · `contact_messages` · `rebuild_state`.
+(cached aggregates) · `rate_limits` · `contact_messages` · `rebuild_state` ·
+`erasmus_calls` (draft → published or dismissed) · `erasmus_programmes` (Mundus
+catalogue) · `erasmus_sync` (each source's last run).
 `migrations/` is the history; `schema.sql` is the same thing in one file.
 
 ## Privacy rules the code enforces
@@ -66,4 +68,7 @@ one preview/archive modal a page of cards shares.
 
 An hourly cron (`wrangler.toml`) refreshes statistics, deletes expired
 rate-limit rows, codes and old statistic events, and — when configured — requests a
-rebuild. A separate GitHub Action syncs Erasmus calls every two days.
+rebuild. A separate GitHub Action (`sync-erasmus.yml`) reads Erasmus+ calls
+from universities' websites every morning and writes them to D1 as drafts with
+`wrangler d1 execute`. It runs outside the Worker so that reading and parsing a
+dozen pages never counts against the Worker's per-run CPU limit.

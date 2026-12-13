@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   Download,
@@ -20,6 +20,7 @@ import {
   scopePreviewStyles,
 } from "../lib/file-preview";
 import { useT } from "./Preferences";
+import { useLatest } from "../lib/use-client";
 
 function proxyUrl(fileUrl) {
   return `${WORKER_URL}/?action=proxy&url=${encodeURIComponent(fileUrl)}`;
@@ -27,20 +28,38 @@ function proxyUrl(fileUrl) {
 
 export default function MaterialPreviewModal({ isOpen, onClose, material }) {
   const t = useT();
-  const [status, setStatus] = useState("idle"); // idle | loading | ready | error | unsupported
-  const [sheetNames, setSheetNames] = useState([]);
-  const [activeSheet, setActiveSheet] = useState("");
-  const [sheetHtml, setSheetHtml] = useState("");
+  // The outcome of loading one file; `key` says which, so a different file
+  // reads as still loading without resetting anything.
+  const [loaded, setLoaded] = useState({ key: "", status: "loading", sheets: null });
+  const [sheetChoice, setSheetChoice] = useState({ key: "", name: "" });
 
   const containerRef = useRef(null);
-  const workbookRef = useRef(null);
-  const xlsxRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const onCloseRef = useLatest(onClose);
 
   const kind = material ? getPreviewKind(material.fileType) : "unsupported";
   const fileUrl = material?.r2Url || "";
   const downloadHref = material?.id ? materialDownloadUrl(material.id) : fileUrl;
+  const loadKey = `${material?.id ?? ""}|${fileUrl}`;
+  const current = loaded.key === loadKey ? loaded : null;
+
+  // PDFs are handled by PdfCanvasViewer, which fetches and renders on its own
+  // and reports its own loading and error states.
+  let status = current ? current.status : "loading"; // idle | loading | ready | error | unsupported
+  if (!fileUrl) status = "idle";
+  else if (kind === "unsupported" || kind === "archive") status = "unsupported";
+  else if (kind === "pdf") status = "ready";
+
+  const sheets = current?.sheets ?? null; // { XLSX, workbook, names }
+  const sheetNames = sheets?.names ?? [];
+  const activeSheet = sheetChoice.key === loadKey ? sheetChoice.name : sheetNames[0] || "";
+  const setActiveSheet = (name) => setSheetChoice({ key: loadKey, name });
+
+  // The workbook is user-supplied, so only an allowlisted rebuild of its
+  // table (plain-text cells, no links or attributes) is ever injected.
+  const sheetHtml = useMemo(() => {
+    const sheet = sheets && activeSheet ? sheets.workbook.Sheets[activeSheet] : null;
+    return sheet ? cleanSheetHtml(sheets.XLSX.utils.sheet_to_html(sheet)) : "";
+  }, [sheets, activeSheet]);
 
   // Scale wide documents/slides down so they fit the modal width (no h-scroll).
   const applyFitToWidth = useCallback(() => {
@@ -68,30 +87,15 @@ export default function MaterialPreviewModal({ isOpen, onClose, material }) {
         window.history.back();
       }
     };
-  }, [isOpen]);
+  }, [isOpen, onCloseRef]);
 
   useEffect(() => {
     if (!isOpen || !material || !fileUrl) return undefined;
 
+    if (kind === "unsupported" || kind === "archive" || kind === "pdf") return undefined;
+
     let cancelled = false;
-    setSheetNames([]);
-    setActiveSheet("");
-    setSheetHtml("");
-    workbookRef.current = null;
-
-    if (kind === "unsupported" || kind === "archive") {
-      setStatus("unsupported");
-      return undefined;
-    }
-
-    // PDFs are handled by PdfCanvasViewer, which fetches and renders on its own
-    // and reports its own loading and error states.
-    if (kind === "pdf") {
-      setStatus("ready");
-      return undefined;
-    }
-
-    setStatus("loading");
+    let sheets = null;
 
     (async () => {
       try {
@@ -118,12 +122,8 @@ export default function MaterialPreviewModal({ isOpen, onClose, material }) {
         } else if (kind === "sheet") {
           const XLSX = await import("xlsx");
           if (cancelled) return;
-          const wb = XLSX.read(new Uint8Array(buffer), { type: "array" });
-          xlsxRef.current = XLSX;
-          workbookRef.current = wb;
-          const names = wb.SheetNames || [];
-          setSheetNames(names);
-          setActiveSheet(names[0] || "");
+          const workbook = XLSX.read(new Uint8Array(buffer), { type: "array" });
+          sheets = { XLSX, workbook, names: workbook.SheetNames || [] };
         } else if (kind === "pptx") {
           const { PptxViewer } = await import("@aiden0z/pptx-renderer/browser");
           if (cancelled || !containerRef.current) return;
@@ -135,14 +135,14 @@ export default function MaterialPreviewModal({ isOpen, onClose, material }) {
         }
 
         if (!cancelled) {
-          setStatus("ready");
+          setLoaded({ key: loadKey, status: "ready", sheets });
           if (kind === "docx" || kind === "pptx") {
             requestAnimationFrame(() => applyFitToWidth());
           }
         }
       } catch (err) {
         console.error("Preview render error:", err);
-        if (!cancelled) setStatus("error");
+        if (!cancelled) setLoaded({ key: loadKey, status: "error", sheets: null });
       }
     })();
 
@@ -150,7 +150,7 @@ export default function MaterialPreviewModal({ isOpen, onClose, material }) {
       cancelled = true;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the material id, not the object, so a re-render with the same material does not re-fetch the file
-  }, [isOpen, material?.id, kind, fileUrl, applyFitToWidth]);
+  }, [isOpen, material?.id, kind, fileUrl, loadKey, applyFitToWidth]);
 
   // Re-fit documents/slides when the viewport (modal) width changes.
   useEffect(() => {
@@ -161,19 +161,6 @@ export default function MaterialPreviewModal({ isOpen, onClose, material }) {
     observer.observe(container);
     return () => observer.disconnect();
   }, [isOpen, kind, status, applyFitToWidth]);
-
-  // Re-render the active spreadsheet sheet as an HTML table.
-  useEffect(() => {
-    if (kind !== "sheet" || !activeSheet || !workbookRef.current || !xlsxRef.current) {
-      return;
-    }
-    const sheet = workbookRef.current.Sheets[activeSheet];
-    if (sheet) {
-      // The workbook is user-supplied, so only an allowlisted rebuild of its
-      // table (plain-text cells, no links or attributes) is ever injected.
-      setSheetHtml(cleanSheetHtml(xlsxRef.current.utils.sheet_to_html(sheet)));
-    }
-  }, [activeSheet, kind]);
 
   if (!isOpen || !material) return null;
 

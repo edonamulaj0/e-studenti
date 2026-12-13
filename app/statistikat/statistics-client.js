@@ -1,20 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceArea,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import dynamic from "next/dynamic";
 import {
   BarChart3,
   Download,
@@ -28,7 +16,12 @@ import { getFacultyName } from "../lib/material-options";
 import { formatStatCount } from "../lib/track-material";
 import { useLang, useT } from "../components/Preferences";
 
-const TRACKING_SINCE_LABEL = "7 KORRIK 2026";
+// The chart library is large and only needed once figures arrive, so it loads
+// then, in its own file, instead of with the page.
+const FacultyChart = dynamic(() => import("./charts").then((m) => m.FacultyChart), { ssr: false });
+const TrendChart = dynamic(() => import("./charts").then((m) => m.TrendChart), { ssr: false });
+
+const TRACKING_SINCE_LABEL = "gushti 2026";
 
 const PERIOD_OPTIONS = [
   { value: "24h", label: "24 orët e fundit" },
@@ -78,133 +71,33 @@ function formatBucketLabel(bucket, period, locale = "sq-AL") {
   return bucket;
 }
 
-function TrendTooltip({ active, payload, label, preTrackingMessage }) {
-  const t = useT();
-  if (!active || !payload?.length) return null;
-  const point = payload[0]?.payload;
-  if (point?.before_tracking) {
-    return (
-      <div className="rounded-xl border border-gray-200 bg-surface px-3 py-2 text-sm shadow-md">
-        <p className="font-semibold text-gray-500">{label}</p>
-        <p className="text-gray-500">{t(preTrackingMessage || "Nuk ka të dhëna para kësaj kohe")}</p>
-      </div>
-    );
-  }
-  return (
-    <div className="rounded-xl border border-gray-200 bg-surface px-3 py-2 text-sm shadow-md">
-      <p className="mb-1 font-semibold text-navy-900">{label}</p>
-      {payload.map((entry) => (
-        <p key={entry.name} style={{ color: entry.color }}>
-          {entry.name}: {formatStatCount(entry.value)}
-        </p>
-      ))}
-    </div>
-  );
-}
-
-function TrendChart({ data, period, periodLabel, hasPreTrackingGap, preTrackingMessage }) {
-  const t = useT();
-  const firstTrackedIndex = data.findIndex((point) => !point.before_tracking);
-  const lastPreTrackingIndex = firstTrackedIndex > 0 ? firstTrackedIndex - 1 : -1;
-  const preTrackingStartLabel = lastPreTrackingIndex >= 0 ? data[0]?.label : null;
-  const preTrackingEndLabel = lastPreTrackingIndex >= 0 ? data[lastPreTrackingIndex]?.label : null;
-  const trackingStartLabel =
-    firstTrackedIndex >= 0 ? data[firstTrackedIndex]?.label : null;
-
-  return (
-    <section className="surface-card p-6 md:p-7">
-      <h2 className="mb-5 text-2xl font-semibold text-navy-900">
-        {t("Trendi")} ({t(periodLabel).toLowerCase()})
-      </h2>
-      {hasPreTrackingGap && (
-        <p className="mb-4 text-sm text-gray-500">
-          {t(preTrackingMessage || "Nuk ka të dhëna para kësaj kohe")}
-        </p>
-      )}
-      <div className="h-80 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-            <YAxis tick={{ fontSize: 12 }} allowDecimals={false} width={36} />
-            {hasPreTrackingGap && preTrackingStartLabel && preTrackingEndLabel && (
-              <ReferenceArea
-                x1={preTrackingStartLabel}
-                x2={preTrackingEndLabel}
-                fill="#cbd5e1"
-                fillOpacity={0.55}
-                strokeOpacity={0}
-                ifOverflow="visible"
-              />
-            )}
-            {hasPreTrackingGap && trackingStartLabel && (
-              <ReferenceLine
-                x={trackingStartLabel}
-                stroke="#94a3b8"
-                strokeDasharray="4 4"
-                strokeWidth={1.5}
-              />
-            )}
-            <Tooltip
-              content={
-                <TrendTooltip preTrackingMessage={preTrackingMessage} />
-              }
-            />
-            <Line
-              type="monotone"
-              dataKey="views"
-              name={t("Shikime")}
-              stroke="#2563eb"
-              strokeWidth={2}
-              dot={false}
-              connectNulls
-            />
-            <Line
-              type="monotone"
-              dataKey="downloads"
-              name={t("Shkarkime")}
-              stroke="#8B3A3A"
-              strokeWidth={2}
-              dot={false}
-              connectNulls
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </section>
-  );
-}
-
 export default function StatisticsClient() {
   const t = useT();
   const lang = useLang();
   const locale = lang === "en" ? "en-GB" : "sq-AL";
   const [period, setPeriod] = useState("7d");
-  const [payload, setPayload] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const loadStats = useCallback(async (selectedPeriod) => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch(
-        `${WORKER_URL}/?action=site-statistics&period=${encodeURIComponent(selectedPeriod)}`
-      );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Ngarkimi dështoi.");
-      setPayload(data);
-    } catch (err) {
-      setPayload(null);
-      setError(err.message || "Nuk mund të ngarkohen statistikat.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // The last answer, and which period it is for: while another period loads,
+  // the previous figures stay in memory but are not shown.
+  const [result, setResult] = useState({ period: null, payload: null, error: "" });
+  const loading = result.period !== period;
+  const payload = result.payload;
+  const error = loading ? "" : result.error;
 
   useEffect(() => {
-    loadStats(period);
-  }, [period, loadStats]);
+    let cancelled = false;
+    fetch(`${WORKER_URL}/?action=site-statistics&period=${encodeURIComponent(period)}`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Ngarkimi dështoi.");
+        if (!cancelled) setResult({ period, payload: data, error: "" });
+      })
+      .catch((err) => {
+        if (!cancelled) setResult({ period, payload: null, error: err.message || "Nuk mund të ngarkohen statistikat." });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [period]);
 
   const stats = payload?.stats;
   const periodLabel =
@@ -237,7 +130,7 @@ export default function StatisticsClient() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <p className="rounded-2xl border border-navy-100 bg-navy-100/40 px-4 py-3 text-sm text-navy-800 lg:max-w-2xl">
-          {t("Të dhënat që nga {date}. Numërimi i shikimeve dhe shkarkimeve fillon me lançimin e kësaj veçorie.", { date: t(trackingLabel) })}
+          {t("Statistikat numërohen që nga {date}.", { date: t(trackingLabel) })}
         </p>
 
         <div className="flex flex-wrap gap-2">
@@ -357,16 +250,7 @@ export default function StatisticsClient() {
               <p className="text-gray-600">{t("Ende nuk ka të dhëna për fakultetet në këtë periudhë.")}</p>
             ) : (
               <div className="h-80 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={facultyChartData} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="faculty" tick={{ fontSize: 12 }} interval={0} angle={-20} textAnchor="end" height={70} />
-                    <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                    <Tooltip />
-                    <Bar dataKey="views" name={t("Shikime")} fill="#2563eb" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="materials" name={t("Materiale")} fill="#8B3A3A" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                <FacultyChart data={facultyChartData} />
               </div>
             )}
           </section>

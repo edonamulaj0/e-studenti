@@ -40,6 +40,23 @@ const STATUS_BADGES = {
   },
 };
 
+/** Everything the signed-in user uploaded, or null if the session has expired. */
+async function fetchMyMaterials(currentUser) {
+  // The API returns at most 100 per page; follow it so nothing is hidden.
+  const all = [];
+  for (let page = 1; page <= 50; page += 1) {
+    const res = await fetch(`${WORKER_URL}/?action=materials&user=me&limit=100&page=${page}`, {
+      credentials: "include",
+    });
+    if (res.status === 401) return null;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Ngarkimi dështoi.");
+    all.push(...(data.materials || []).map(normalizeMaterial));
+    if (!data.pagination?.hasNextPage) break;
+  }
+  return all.filter((m) => String(m.userId) === String(currentUser.id));
+}
+
 function MaterialeEMiaPage() {
   const router = useRouter();
   const t = useT();
@@ -57,47 +74,33 @@ function MaterialeEMiaPage() {
   const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
-    fetchCurrentUser().then((currentUser) => {
+    let cancelled = false;
+    (async () => {
+      const currentUser = await fetchCurrentUser();
+      if (cancelled) return;
       if (!currentUser) {
         router.push("/llogaria/hyr");
         return;
       }
       setUser(currentUser);
-      loadMaterials(currentUser);
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- loadMaterials is a plain function; this runs once per sign-in check
-  }, [router]);
-
-  const loadMaterials = async (currentUser) => {
-    setLoading(true);
-    setError("");
-    try {
-      // The API returns at most 100 per page; follow it so nothing is hidden.
-      const all = [];
-      for (let page = 1; page <= 50; page += 1) {
-        const res = await fetch(
-          `${WORKER_URL}/?action=materials&user=me&limit=100&page=${page}`,
-          { credentials: "include" }
-        );
-        if (res.status === 401) {
+      try {
+        const mine = await fetchMyMaterials(currentUser);
+        if (cancelled) return;
+        if (mine === null) {
           router.push("/llogaria/hyr");
           return;
         }
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "Ngarkimi dështoi.");
-        all.push(...(data.materials || []).map(normalizeMaterial));
-        if (!data.pagination?.hasNextPage) break;
+        setMaterials(mine);
+      } catch (err) {
+        if (!cancelled) setError(err.message || "Ngarkimi dështoi.");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      const mine = currentUser
-        ? all.filter((m) => String(m.userId) === String(currentUser.id))
-        : all;
-      setMaterials(mine);
-    } catch (err) {
-      setError(err.message || "Ngarkimi dështoi.");
-    } finally {
-      setLoading(false);
-    }
-  };
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   const exportData = async () => {
     setExporting(true);

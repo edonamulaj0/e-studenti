@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useT } from "../components/Preferences";
+import { useLocationSearch } from "../lib/use-client";
 import {
   durationLabel,
   formatDate,
@@ -31,14 +31,14 @@ function rowsFor(p, t) {
 
 export default function CompareClient() {
   const t = useT();
-  const [pair, setPair] = useState(undefined);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+  const search = useLocationSearch();
+  let pair; // undefined until the address can be read, after hydration
+  if (search !== null) {
+    const params = new URLSearchParams(search);
     const a = getProgramme(params.get("a") || "");
     const b = getProgramme(params.get("b") || "");
-    setPair(a && b ? [a, b] : null);
-  }, []);
+    pair = a && b ? [a, b] : null;
+  }
 
   if (pair === undefined) return <div className="page-shell" aria-busy="true" />;
   if (pair === null) {

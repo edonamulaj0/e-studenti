@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useClientValue } from "./lib/use-client";
 
 /**
  * Last-resort boundary for errors in the root layout itself (error.js cannot
@@ -22,16 +22,17 @@ const STRINGS = {
   },
 };
 
+function readLang() {
+  try {
+    return localStorage.getItem("estudenti-lang") === "en" ? "en" : "sq";
+  } catch {
+    return "sq"; // storage can be unavailable
+  }
+}
+
 export default function GlobalError({ reset }) {
   // No provider here. Start in Albanian (matches the prerender) and switch after mount.
-  const [lang, setLang] = useState("sq");
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("estudenti-lang") === "en") setLang("en");
-    } catch {
-      /* storage can be unavailable */
-    }
-  }, []);
+  const lang = useClientValue(readLang, "sq");
   const s = STRINGS[lang];
 
   return (

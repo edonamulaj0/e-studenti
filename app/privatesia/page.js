@@ -44,7 +44,11 @@ const sections = [
   },
   {
     title: "Statistikat e përdorimit",
-    text: "Për të treguar performancën e platformës, shfaqim statistika publike agregate (shikime, shkarkime, kontribues më aktivë, aktivitet sipas fakultetit) në faqen /statistikat. Këto statistika janë gjithmonë të agreguara — nuk shfaqim kurrë se cili përdorues specifik ka shikuar apo shkarkuar një material të caktuar. Materialet e postuara në mënyrë anonime nuk shfaqin kurrë emrin real të kontribuesit, as në këtë faqe.",
+    text: "Për të treguar performancën e platformës, shfaqim statistika publike agregate (shikime, shkarkime, kontribues më aktivë, aktivitet sipas fakultetit) në faqen /statistikat. Këto statistika janë gjithmonë të agreguara — nuk shfaqim kurrë se cili përdorues specifik ka shikuar apo shkarkuar një material të caktuar. Materialet e postuara në mënyrë anonime nuk shfaqin kurrë emrin real të kontribuesit, as në këtë faqe. Që një shikim të mos numërohet dy herë, shfletuesi krijon një numër të rastësishëm për seancën, i cili nuk lidhet me llogarinë tuaj dhe fshihet kur mbyllni skedën. Statistikat numërohen që nga gushti 2026.",
+  },
+  {
+    title: "Çfarë ruhet në pajisjen tuaj",
+    text: "Disa zgjedhje ruhen vetëm në shfletuesin tuaj dhe nuk na dërgohen neve: tema (e çelët ose e errët), gjuha, pamja e listës së materialeve dhe përgjigjet e testit të interesave, që të mos humbin kur dilni nga faqja. Programi i parë që zgjidhni për krahasim ruhet vetëm derisa ta mbyllni skedën. Kur jeni të kyçur, shfletuesi mban një cookie hyrjeje (HttpOnly) që ju mban brenda; ajo fshihet kur dilni. Nuk përdorim cookie reklamash apo gjurmimi. Këto të dhëna i fshini kur pastroni të dhënat e faqes në shfletues; përgjigjet e testit i fshini edhe me \"Fillo nga e para\".",
   },
   {
     title: "Kontakt për privatësi",
@@ -65,6 +69,9 @@ export default function PrivacyPage() {
           </h1>
           <p className="page-subtitle max-w-2xl">
             <T>Si trajtojmë të dhënat tuaja në E-Studenti — thjesht, transparent dhe vetëm për funksionimin e platformës.</T>
+          </p>
+          <p className="mt-3 text-sm text-gray-500">
+            <T>Përditësuar më 13 dhjetor 2026.</T>
           </p>
         </header>
 

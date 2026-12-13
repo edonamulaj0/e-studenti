@@ -4,13 +4,24 @@ import { useCallback, useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { FileText, LayoutGrid, List, MessageSquarePlus, Search, SlidersHorizontal, X } from "lucide-react";
 import MaterialGrid from "../components/MaterialGrid";
-import FilterSidebar, { EMPTY_FILTERS, activeFilterChips } from "./FilterSidebar";
+import { EMPTY_FILTERS, FilterBar, FilterScreen, activeFilterChips } from "./FilterBar";
 import { assignMaterialSlugs } from "../lib/material-slug";
 import { WORKER_URL } from "../lib/worker-url";
+import { useClientValue, useLocationSearch } from "../lib/use-client";
 import { normalizeMaterial } from "../lib/material-view";
+import { matchesSearch } from "../lib/search-text";
+import { universityShort } from "../lib/placement";
 import { useLang, useT } from "../components/Preferences";
 
 const PAGE_SIZE = 24;
+
+function readSavedView() {
+  try {
+    return localStorage.getItem("estudenti-view") === "list" ? "list" : "grid";
+  } catch {
+    return "grid"; // storage can be unavailable
+  }
+}
 
 export default function MaterialsClient({ initialData = null }) {
   const t = useT();
@@ -39,18 +50,14 @@ export default function MaterialsClient({ initialData = null }) {
     initialData?.typeCounts || {}
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [view, setViewState] = useState("grid");
-
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("estudenti-view") === "list") setViewState("list");
-    } catch {
-      /* storage can be unavailable */
-    }
-  }, []);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  // The grid/list choice is kept in this browser; prerendering uses the grid.
+  const savedView = useClientValue(readSavedView, "grid");
+  const [viewChoice, setViewChoice] = useState(null);
+  const view = viewChoice ?? savedView;
 
   const setView = (next) => {
-    setViewState(next);
+    setViewChoice(next);
     try {
       localStorage.setItem("estudenti-view", next);
     } catch {
@@ -58,22 +65,27 @@ export default function MaterialsClient({ initialData = null }) {
     }
   };
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+  // A link can open the list already filtered. Read once, after hydration:
+  // the address changes later as filters are picked.
+  const search = useLocationSearch();
+  const [urlApplied, setUrlApplied] = useState(false);
+  if (!urlApplied && search !== null) {
+    setUrlApplied(true);
+    const params = new URLSearchParams(search);
     const list = (name) => (params.get(name) || "").split(",").map((v) => v.trim()).filter(Boolean);
-    const initial = {
+    const sort = params.get("sort") || "newest";
+    const q = params.get("q") || "";
+    setFilters({
       universities: list("university"),
       faculties: list("faculty").map((v) => v.toUpperCase()),
       types: list("type"),
       levels: list("niveli"),
       subjects: list("subjects"),
-    };
-    const sort = params.get("sort") || "newest";
-    const q = params.get("q") || "";
-    setFilters(initial);
+    });
     setSelectedSort(["views", "downloads", "helpful"].includes(sort) ? sort : "newest");
     if (q) setSearchTerm(q);
-  }, []);
+    setPage(1);
+  }
 
   useEffect(() => {
     fetch(`${WORKER_URL}/?action=subjects`)
@@ -133,10 +145,6 @@ export default function MaterialsClient({ initialData = null }) {
     return () => window.clearTimeout(timeout);
   }, [loadMaterials]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [searchTerm, filters, selectedSort]);
-
   const filteredMaterials = materialsWithSlugs;
 
   const syncUrl = (next) => {
@@ -163,6 +171,21 @@ export default function MaterialsClient({ initialData = null }) {
   const activeFilterCount = chips.length;
   const removeChip = (chip) =>
     updateFilters({ ...filters, [chip.key]: filters[chip.key].filter((value) => value !== chip.value) });
+
+  // Subjects that match what is typed, offered as a filter ("Anat…" → Anatomi · UP).
+  const suggestions = useMemo(() => {
+    const q = searchTerm.trim();
+    if (q.length < 2) return [];
+    return subjects
+      .filter((s) => !filters.subjects.includes(s.slug) && matchesSearch(q, s.name))
+      .slice(0, 5);
+  }, [searchTerm, subjects, filters.subjects]);
+  const pickSubject = (subject) => {
+    updateFilters({ ...filters, subjects: [...filters.subjects, subject.slug] });
+    setSearchTerm("");
+    setPage(1);
+    setSuggestOpen(false);
+  };
 
   const runSearch = () => {
     setPage(1);
@@ -236,7 +259,7 @@ export default function MaterialsClient({ initialData = null }) {
         <header className="mb-5 max-w-3xl">
           <h1 className="page-title mb-2 text-3xl! leading-9! md:text-4xl! md:leading-10!">{t("Materialet")}</h1>
           <p className="page-subtitle mb-3 max-w-2xl text-base! leading-6!">
-            {t("Filtroni sipas universitetit, nivelit, fakultetit, llojit ose lëndës.")}
+            {t("Shënime, ushtrime dhe provime nga studentët, për çdo lëndë.")}
           </p>
           <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-gray-600">
             <span className="rounded-full bg-surface px-3 py-1 shadow-sm">
@@ -248,107 +271,121 @@ export default function MaterialsClient({ initialData = null }) {
           </div>
         </header>
 
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div
+            className="relative min-w-0 flex-1"
+            onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setSuggestOpen(false)}
+          >
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden />
+            <input
+              type="search"
+              placeholder={t("Kërko materiale ose lëndë…")}
+              aria-label={t("Kërko materiale")}
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+                setSuggestOpen(true);
+              }}
+              onFocus={() => setSuggestOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setSuggestOpen(false);
+                  runSearch();
+                }
+                if (e.key === "Escape") setSuggestOpen(false);
+              }}
+              className="input-srh min-h-[48px] w-full pl-11"
+            />
+            {suggestOpen && suggestions.length > 0 && (
+              <div
+                id="subject-suggestions"
+                className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-gray-200 bg-surface p-2 shadow-xl"
+              >
+                <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-gray-500">
+                  {t("Filtro sipas lëndës")}
+                </p>
+                <ul>
+                  {suggestions.map((subject) => (
+                    <li key={subject.slug}>
+                      <button
+                        type="button"
+                        onClick={() => pickSubject(subject)}
+                        className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-navy-100/50"
+                      >
+                        <span className="font-semibold text-navy-900">{subject.name}</span>
+                        <span className="shrink-0 text-xs text-gray-600">{universityShort(subject.university)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <select
+              value={selectedSort}
+              onChange={(e) => {
+                setSelectedSort(e.target.value);
+                setPage(1);
+              }}
+              className="input-srh min-h-[48px] min-w-0 flex-1 text-sm sm:w-48 sm:flex-none"
+              aria-label={t("Rendit sipas")}
+            >
+              <option value="newest">{t("Më të rejat")}</option>
+              <option value="views">{t("Më të shikuarat")}</option>
+              <option value="downloads">{t("Më të shkarkuarat")}</option>
+              <option value="helpful">{t("Më të dobishmet")}</option>
+            </select>
+            <div role="group" aria-label={t("Pamja")} className="inline-flex shrink-0 rounded-xl border border-gray-200 bg-surface p-1">
+              {[
+                ["grid", LayoutGrid, "Kartela"],
+                ["list", List, "Listë"],
+              ].map(([value, Icon, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={view === value}
+                  aria-label={t(label)}
+                  title={t(label)}
+                  onClick={() => setView(value)}
+                  className={`inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${
+                    view === value ? "bg-navy-100 text-navy-900" : "text-gray-500 hover:text-navy-900"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mb-4">
+          <div className="hidden lg:block">
+            <FilterBar id="filters-bar" filters={filters} subjects={subjects} onChange={updateFilters} />
+          </div>
           <button
             type="button"
             onClick={() => setFiltersOpen(true)}
-            className="btn-outline min-h-[44px] justify-center lg:hidden"
+            className="btn-outline min-h-[48px] w-full justify-center lg:hidden"
           >
             <SlidersHorizontal className="h-4 w-4" aria-hidden />
-            {t("Filtrat")}{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            {t("Filtrat")}
+            {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
           </button>
-          <div className="relative min-w-0 flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden />
-            <input
-              type="text"
-              placeholder={t("Kërko materiale…")}
-              aria-label={t("Kërko materiale")}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && runSearch()}
-              className="input-srh min-h-[44px] w-full pl-10 text-sm"
+          {filtersOpen && (
+            <FilterScreen
+              id="filters-screen"
+              filters={filters}
+              subjects={subjects}
+              onChange={updateFilters}
+              onClear={clearFilters}
+              onClose={() => setFiltersOpen(false)}
+              resultCount={loading ? null : pagination.total}
             />
-          </div>
-          <div role="group" aria-label={t("Pamja")} className="inline-flex shrink-0 self-start rounded-xl border border-gray-200 bg-surface p-0.5 sm:self-auto">
-            {[
-              ["grid", LayoutGrid, "Kartela"],
-              ["list", List, "Listë"],
-            ].map(([value, Icon, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={view === value}
-                aria-label={t(label)}
-                title={t(label)}
-                onClick={() => setView(value)}
-                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${
-                  view === value ? "bg-navy-100 text-navy-900" : "text-gray-500 hover:text-navy-900"
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden />
-              </button>
-            ))}
-          </div>
-          <select
-            value={selectedSort}
-            onChange={(e) => setSelectedSort(e.target.value)}
-            className="input-srh min-h-[44px] text-sm sm:w-48"
-            aria-label={t("Rendit sipas")}
-          >
-            <option value="newest">{t("Më të rejat")}</option>
-            <option value="views">{t("Më të shikuarat")}</option>
-            <option value="downloads">{t("Më të shkarkuarat")}</option>
-            <option value="helpful">{t("Më të dobishmet")}</option>
-          </select>
+          )}
         </div>
 
-        <div className="lg:grid lg:min-h-[calc(100vh-7rem)] lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-6">
-          <aside className="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)]">
-            <div className="surface-card flex max-h-[calc(100vh-7rem)] flex-col p-4">
-              <FilterSidebar
-                id="filters-desktop"
-                filters={filters}
-                onChange={updateFilters}
-                subjects={subjects}
-                onClear={clearFilters}
-              />
-            </div>
-          </aside>
-
-          {filtersOpen && (
-            <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t("Filtrat")}>
-              <button
-                type="button"
-                aria-label={t("Mbyll filtrat")}
-                className="absolute inset-0 bg-ink/50"
-                onClick={() => setFiltersOpen(false)}
-              />
-              <div className="absolute inset-y-0 left-0 flex w-[88%] max-w-sm flex-col bg-surface p-4 shadow-2xl">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-navy-900">{t("Filtrat")}</h2>
-                  <button
-                    type="button"
-                    onClick={() => setFiltersOpen(false)}
-                    aria-label={t("Mbyll")}
-                    className="rounded-xl p-2 text-gray-600 hover:bg-gray-100"
-                  >
-                    <X className="h-5 w-5" aria-hidden />
-                  </button>
-                </div>
-                <FilterSidebar
-                  id="filters-mobile"
-                  filters={filters}
-                  onChange={updateFilters}
-                  subjects={subjects}
-                  onClear={clearFilters}
-                  onDone={() => setFiltersOpen(false)}
-                  resultCount={loading ? null : pagination.total}
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="min-w-0">
         <div id="material-results" className="scroll-mt-28">
           {chips.length > 0 && (
             <ul className="mb-4 flex flex-wrap items-center gap-2" aria-label={t("Filtrat aktivë")}>
@@ -416,7 +453,7 @@ export default function MaterialsClient({ initialData = null }) {
               )}
             </div>
           ) : (
-            <MaterialGrid materials={filteredMaterials} view={view} columns="sm:grid-cols-2 2xl:grid-cols-3" />
+            <MaterialGrid materials={filteredMaterials} view={view} columns="sm:grid-cols-2 xl:grid-cols-3" />
           )}
           {pagination.total > 0 && (
             <nav
@@ -466,8 +503,6 @@ export default function MaterialsClient({ initialData = null }) {
               </div>
             </nav>
           )}
-        </div>
-          </div>
         </div>
       </div>
     </div>

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Share2 } from "lucide-react";
 import ViberIcon from "./ViberIcon";
 import { useT } from "./Preferences";
+import { useClientValue } from "../lib/use-client";
 
 /**
  * Sharing a material where students actually talk: the phone's share sheet
@@ -12,10 +12,7 @@ import { useT } from "./Preferences";
  */
 export default function ShareRow({ title, slug }) {
   const t = useT();
-  const [canShare, setCanShare] = useState(false);
-  useEffect(() => {
-    setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
-  }, []);
+  const canShare = useClientValue(() => typeof navigator.share === "function", false);
 
   const url = () => `${window.location.origin}/materialet/${slug}`;
   const message = () => `${title} — ${url()}`;

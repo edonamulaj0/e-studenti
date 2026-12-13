@@ -1,248 +1,348 @@
 "use client";
 
-import { compareText } from "../lib/directory";
-import { matchesSearch } from "../lib/search-text";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { CalendarClock, ExternalLink, Globe, GraduationCap, Search } from "lucide-react";
 import { useT } from "../components/Preferences";
-import { useMemo, useState } from "react";
-import {
-  ExternalLink,
-  Search,
-  Globe,
-} from "lucide-react";
+import { MUNDUS_CATALOGUE_URL, deadlineState, formatDay, todayIso } from "../lib/erasmus";
+import { compareText } from "../lib/directory";
+import { universityName } from "../lib/placement";
+import { matchesSearch } from "../lib/search-text";
+import { WORKER_URL } from "../lib/worker-url";
 
-function formatDate(iso) {
-  if (!iso) return "";
-  const [y, m, d] = iso.split("-");
-  if (!y || !m || !d) return iso;
-  return `${d}.${m}.${y}`;
+const DEADLINE_STYLES = {
+  open: "bg-success-green/15 text-success-text",
+  closed: "bg-gray-100 text-gray-500",
+  unknown: "bg-info-blue/10 text-info-text",
+};
+
+/** Soonest deadline first; calls without a deadline after them; closed calls last. */
+function byDeadline(a, b, today) {
+  const rank = (c) => ({ open: 0, unknown: 1, closed: 2 })[deadlineState(c.deadline, today)];
+  return (
+    rank(a) - rank(b) ||
+    (rank(a) === 0 ? a.deadline.localeCompare(b.deadline) : 0) ||
+    (b.published_on || "").localeCompare(a.published_on || "")
+  );
 }
 
-function formatGeneratedAt(iso) {
-  // Fixed format: Intl's "sq-AL" output differs between the static build (Node) and the
-  // browser, which made React reject the server HTML.
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
-  return m ? `${m[3]}.${m[2]}.${m[1]}` : iso || "";
+function CallCard({ call, today }) {
+  const t = useT();
+  const state = deadlineState(call.deadline, today);
+  const label =
+    state === "open"
+      ? t("Afati: {date}", { date: formatDay(call.deadline) })
+      : state === "closed"
+        ? t("Afati ka kaluar")
+        : t("Afati: shih thirrjen");
+  return (
+    <li>
+      <a
+        href={call.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`group flex h-full flex-col rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-burgundy-600/40 hover:shadow-md ${
+          state === "closed" ? "opacity-70" : ""
+        }`}
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+          <span className="text-burgundy-600">{call.country ? t(call.country) : t("Erasmus+")}</span>
+          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${DEADLINE_STYLES[state]}`}>
+            <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+            {label}
+          </span>
+        </div>
+        <h3 className="font-display text-lg font-bold leading-snug text-navy-900 group-hover:text-burgundy-600">
+          {call.host || call.title}
+        </h3>
+        {call.host && <p className="mt-1 line-clamp-2 text-sm text-gray-600">{call.title}</p>}
+        {call.note && <p className="mt-2 text-sm font-semibold text-gray-700">{call.note}</p>}
+        <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-sm">
+          {call.published_on ? (
+            <time className="tabular-nums text-gray-500" dateTime={call.published_on}>
+              {t("Publikuar më {date}", { date: formatDay(call.published_on) })}
+            </time>
+          ) : (
+            <span />
+          )}
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold text-burgundy-600">
+            {t("Hap thirrjen")}
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          </span>
+        </div>
+      </a>
+    </li>
+  );
 }
 
-function isListingOnlyUrl(href) {
-  try {
-    const u = new URL(href);
-    const id = decodeURIComponent(u.searchParams.get("id") || "").trim();
-    return id === "1,39";
-  } catch {
-    return true;
-  }
+function CallsView({ calls, checkedAt }) {
+  const t = useT();
+  const today = todayIso();
+  const [q, setQ] = useState("");
+  const [university, setUniversity] = useState("");
+  const [country, setCountry] = useState("");
+  const [showClosed, setShowClosed] = useState(false);
+
+  const universities = useMemo(
+    () => [...new Set(calls.map((c) => c.university))].sort((a, b) => compareText(universityName(a), universityName(b))),
+    [calls]
+  );
+  const countries = useMemo(
+    () => [...new Set(calls.map((c) => c.country).filter(Boolean))].sort(compareText),
+    [calls]
+  );
+  const closedCount = calls.filter((c) => deadlineState(c.deadline, today) === "closed").length;
+
+  const groups = useMemo(() => {
+    const shown = calls.filter(
+      (c) =>
+        (showClosed || deadlineState(c.deadline, today) !== "closed") &&
+        (!university || c.university === university) &&
+        (!country || c.country === country) &&
+        matchesSearch(q, c.title, c.host, c.country, universityName(c.university))
+    );
+    const byUniversity = new Map();
+    for (const c of shown) {
+      if (!byUniversity.has(c.university)) byUniversity.set(c.university, []);
+      byUniversity.get(c.university).push(c);
+    }
+    return [...byUniversity.entries()]
+      .map(([slug, items]) => ({ slug, name: universityName(slug) || slug, items: items.sort((a, b) => byDeadline(a, b, today)) }))
+      .sort((a, b) => compareText(a.name, b.name));
+  }, [calls, q, university, country, showClosed, today]);
+
+  return (
+    <>
+      <div className="mb-8 grid gap-3 md:grid-cols-[1.4fr_1fr_0.8fr]">
+        <label className="relative">
+          <span className="sr-only">{t("Kërko")}</span>
+          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" aria-hidden />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t("Kërko universitet, vend...")}
+            className="input-srh pl-12"
+          />
+        </label>
+        <select value={university} onChange={(e) => setUniversity(e.target.value)} className="input-srh" aria-label={t("Universiteti")}>
+          <option value="">{t("Të gjitha universitetet")}</option>
+          {universities.map((slug) => (
+            <option key={slug} value={slug}>
+              {universityName(slug) || slug}
+            </option>
+          ))}
+        </select>
+        <select value={country} onChange={(e) => setCountry(e.target.value)} className="input-srh" aria-label={t("Vendi")}>
+          <option value="">{t("Të gjitha vendet")}</option>
+          {countries.map((item) => (
+            <option key={item} value={item}>
+              {t(item)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
+        {checkedAt ? <p>{t("Kontrolluar më {date}", { date: formatDay(checkedAt) })}</p> : <span />}
+        {closedCount > 0 && (
+          <label className="inline-flex cursor-pointer items-center gap-2 font-semibold">
+            <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="h-4 w-4" />
+            {t("Shfaq edhe thirrjet e mbyllura ({n})", { n: closedCount })}
+          </label>
+        )}
+      </div>
+
+      {groups.length === 0 ? (
+        <div className="surface-card mx-auto max-w-xl p-10 text-center">
+          <Globe className="mx-auto mb-4 h-12 w-12 text-gray-500" aria-hidden />
+          <h2 className="text-2xl font-semibold text-navy-900">
+            {calls.length ? t("Nuk u gjet asgjë") : t("Asnjë thirrje e hapur për momentin")}
+          </h2>
+          <p className="mt-2 text-gray-600">
+            {calls.length
+              ? t("Provoni të ndryshoni kërkimin, universitetin ose vendin.")
+              : t("Thirrjet e reja shfaqen këtu sapo universitetet t'i publikojnë.")}
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-12">
+          {groups.map((group) => (
+            <section key={group.slug} aria-labelledby={`erasmus-${group.slug}`}>
+              <h2 id={`erasmus-${group.slug}`} className="mb-1 font-display text-2xl font-bold text-navy-900">
+                {group.name}
+              </h2>
+              <p className="mb-5 text-sm text-gray-500">{t("Vetëm për studentët e këtij universiteti.")}</p>
+              <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {group.items.map((call) => (
+                  <CallCard key={call.id} call={call} today={today} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <p className="mt-12 rounded-2xl border border-gray-200 bg-surface p-5 text-sm text-gray-600">
+        {t("Nuk e gjeni universitetin tuaj? Disa universitete i publikojnë thirrjet vetëm në Facebook ose me email. Nëse shihni një thirrje që mungon këtu,")}{" "}
+        <Link href="/informacione#kontakt" className="font-semibold text-burgundy-600 hover:underline">
+          {t("na shkruani")}
+        </Link>
+        .
+      </p>
+    </>
+  );
 }
 
-const countryMatchers = [
-  { label: "Gjermani", flag: "🇩🇪", terms: ["germany", "gjermani", "deutschland"] },
-  { label: "Itali", flag: "🇮🇹", terms: ["italy", "itali", "italia"] },
-  { label: "Turqi", flag: "🇹🇷", terms: ["turkey", "turqi", "turkiye", "türkiye"] },
-  { label: "Poloni", flag: "🇵🇱", terms: ["poland", "poloni", "polska"] },
-  { label: "Slloveni", flag: "🇸🇮", terms: ["slovenia", "slloveni"] },
-  { label: "Spanjë", flag: "🇪🇸", terms: ["spain", "spanjë", "espana", "españa"] },
-  { label: "Francë", flag: "🇫🇷", terms: ["france", "francë"] },
-  { label: "Portugali", flag: "🇵🇹", terms: ["portugal", "portugali"] },
-  { label: "Çeki", flag: "🇨🇿", terms: ["czech", "çek", "ceki", "çeki"] },
-  { label: "Kroaci", flag: "🇭🇷", terms: ["croatia", "kroaci"] },
-  { label: "Austri", flag: "🇦🇹", terms: ["austri", "austria"] },
-  { label: "Greqi", flag: "🇬🇷", terms: ["greqi", "greece", "thessaloniki"] },
-  { label: "Letoni", flag: "🇱🇻", terms: ["letoni", "latvia", "rigës", "riga"] },
-];
+function MundusView({ programmes, checkedAt }) {
+  const t = useT();
+  const [q, setQ] = useState("");
+  const shown = useMemo(
+    () => programmes.filter((p) => matchesSearch(q, p.name, p.acronym)),
+    [programmes, q]
+  );
 
-function getCountry(item) {
-  const title = item.title.toLowerCase();
-  return countryMatchers.find((country) =>
-    country.terms.some((term) => title.includes(term))
-  ) || { label: "Tjetër", flag: "🇪🇺", terms: [] };
+  return (
+    <>
+      <div className="mb-8 max-w-3xl rounded-2xl border border-info-blue/30 bg-info-blue/10 p-5 text-sm text-info-text">
+        <p className="font-semibold">
+          {t("Erasmus Mundus janë programe master të plota (1–2 vite) që zhvillohen në disa universitete evropiane. Shumë prej tyre japin bursë të plotë: shkollimin, udhëtimin dhe jetesën.")}
+        </p>
+        <p className="mt-2">
+          {t("Studentët nga Kosova mund të aplikojnë. Aplikimi bëhet direkt te faqja e programit, zakonisht nga tetori deri në janar, për vitin akademik pasardhës.")}
+        </p>
+      </div>
+
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <label className="relative w-full max-w-md">
+          <span className="sr-only">{t("Kërko programin")}</span>
+          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" aria-hidden />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t("Kërko programin: AI, energji, ushqim...")}
+            className="input-srh pl-12"
+          />
+        </label>
+        <p className="text-sm text-gray-600">
+          {t("{n} programe", { n: shown.length })}
+          {checkedAt && <> · {t("Kontrolluar më {date}", { date: formatDay(checkedAt) })}</>}
+        </p>
+      </div>
+
+      {programmes.length === 0 ? (
+        <p className="surface-card p-8 text-center text-gray-600">{t("Lista e programeve po përgatitet.")}</p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {shown.map((p) => (
+            <li key={p.project_id}>
+              <a
+                href={p.site_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex h-full items-start justify-between gap-3 rounded-2xl border border-gray-200 bg-surface p-4 transition-colors hover:border-burgundy-600/40"
+              >
+                <span>
+                  {p.acronym && <span className="block text-xs font-bold tracking-wide text-burgundy-600">{p.acronym}</span>}
+                  <span className="font-semibold leading-snug text-navy-900 group-hover:text-burgundy-600">{p.name}</span>
+                </span>
+                <ExternalLink className="mt-1 h-4 w-4 shrink-0 text-gray-500" aria-hidden />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-8 text-sm text-gray-600">
+        {t("Burimi:")}{" "}
+        <a href={MUNDUS_CATALOGUE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-burgundy-600 hover:underline">
+          {t("Katalogu Erasmus Mundus i Komisionit Evropian")}
+        </a>
+        . {t("Kontrolloni te faqja e programit nëse ofron bursa këtë vit.")}
+      </p>
+    </>
+  );
 }
-
-const COUNTRY_TAIL = /[,\s\-–]*(?:në\s+)?(?:gjermani|itali|turqi|poloni|slloveni|spanjë|francë|portugali|çeki|kroaci|austri|greqi|letoni)\s*$/i;
-
-const titleCase = (text) =>
-  text.toLowerCase().replace(/(^|[\s\-–(])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());
 
 /**
- * The institution named in an announcement title, e.g. "Erasmus +, në Universitetin e Gracit, Austri"
- * -> "Universiteti i Gracit". Names in quotes are taken as written; Albanian "Universitetin ..."
- * (accusative) becomes the nominative "Universiteti ...".
+ * Erasmus+: calls from Kosovo universities' own sites (each only for that
+ * university's students) and the Erasmus Mundus master's catalogue.
  */
-export function institutionName(title) {
-  let text = String(title || "").replace(/[“”„]/g, '"').replace(/\s+/g, " ").trim();
-  const quoted = /në\s+"\s*([^"]+?)\s*"/i.exec(text);
-  let name;
-  if (quoted) {
-    name = quoted[1];
-    if (name === name.toUpperCase()) {
-      const [head, ...rest] = name.split(" – ");
-      name = [titleCase(head).replace(/ Of /g, " of "), ...rest].join(" – ");
-    }
-  } else {
-    const after = /Erasmus\s*\+?\s*,?\s*(?:në|ne)\s+(.+)$/i.exec(text);
-    name = (after ? after[1] : text).replace(COUNTRY_TAIL, "").replace(/,\s*$/, "");
-    if (name === name.toUpperCase()) name = titleCase(name.replace(/[,\-–]\s*[^,\-–]+$/, ""));
-  }
-  name = name
-    .replace(/\s+,/g, ",")
-    .replace(/(^|\s)rë(?=\s|$)/g, "$1të")
-    .replace(/^Universitetin\b/i, "Universiteti")
-    .replace(/^Universiteti e\b/, "Universiteti i")
-    .replace(/^(Universiteti Teknik) të(?=\s)/, "$1 i")
-    .replace(/\s-\s/g, " – ")
-    .replace(/\bEuropian\b/, "European");
-  return name.trim();
-}
-
-function getMonth(iso) {
-  if (!iso) return "";
-  return iso.slice(0, 7);
-}
-
-export default function ErasmusClient({ calls: rawCalls, sourceUrl, generatedAt }) {
+export default function ErasmusClient() {
   const t = useT();
-  // One card per institution and link: the source repeats some announcements.
-  const calls = useMemo(() => {
-    const seen = new Set();
-    return rawCalls
-      .map((c) => ({ ...c, name: institutionName(c.title) }))
-      .filter((c) => {
-        const key = `${c.name}|${c.url}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
+  const [tab, setTab] = useState("thirrjet");
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${WORKER_URL}/?action=erasmus`)
+      .then(async (res) => {
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || "Thirrjet nuk u ngarkuan.");
+        if (cancelled) return;
+        // A link to #mundus opens that tab; read once the list is in, as the static page renders the first tab.
+        if (window.location.hash === "#mundus") setTab("mundus");
+        setData(body);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || "Thirrjet nuk u ngarkuan.");
       });
-  }, [rawCalls]);
-  const [q, setQ] = useState("");
-  const [country, setCountry] = useState("");
-  const [month, setMonth] = useState("");
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const countryOptions = useMemo(() => {
-    const set = new Set(calls.map((item) => getCountry(item).label));
-    return Array.from(set).sort(compareText);
-  }, [calls]);
+  const choose = (next) => {
+    setTab(next);
+    window.history.replaceState(null, "", next === "mundus" ? "#mundus" : window.location.pathname);
+  };
 
-  const monthOptions = useMemo(() => {
-    const set = new Set(calls.map((item) => getMonth(item.date)).filter(Boolean));
-    return Array.from(set).sort().reverse();
-  }, [calls]);
-
-  const filtered = useMemo(() => {
-    const items = calls.filter((c) => {
-      const itemCountry = getCountry(c).label;
-      const matchesQuery = matchesSearch(q, c.name, c.title);
-      const matchesCountry = !country || itemCountry === country;
-      const matchesMonth = !month || getMonth(c.date) === month;
-      return matchesQuery && matchesCountry && matchesMonth;
-    });
-    return items.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  }, [calls, q, country, month]);
+  const tabCls = (name) =>
+    `inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition-colors ${
+      tab === name ? "bg-ink text-white shadow-sm" : "text-gray-500 hover:bg-gray-100"
+    }`;
 
   return (
     <div className="page-shell">
       <div className="section-shell">
-        <header className="mb-10 max-w-3xl">
+        <header className="mb-8 max-w-3xl">
           <p className="page-kicker mb-4">
-            <Globe className="w-4 h-4" aria-hidden />
-            {t("Burim zyrtar: Universiteti i Prishtinës")}
+            <Globe className="h-4 w-4" aria-hidden />
+            {t("Studimet jashtë")}
           </p>
-          <h1 className="page-title mb-4">
-            Erasmus+
-          </h1>
-          <p
-            role="note"
-            className="mb-5 max-w-2xl rounded-2xl border border-info-blue/30 bg-info-blue/10 px-4 py-3 text-sm font-semibold text-info-text"
-          >
-            {t(
-              "Kjo faqe është vetëm për Universitetin e Prishtinës (UP). Thirrjet e universiteteve dhe kolegjeve të tjera nuk përfshihen këtu; shihni faqet e tyre zyrtare."
-            )}
-          </p>
-          <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-500">
-            {t("Të dhënat e eksportuara:")}{" "}
-            <time dateTime={generatedAt}>{formatGeneratedAt(generatedAt)}</time>
-            {sourceUrl && (
-              <>
-                <span aria-hidden>·</span>
-                <a
-                  href={sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-burgundy-600 hover:underline"
-                >
-                  {t("Thirrjet më të reja te faqja e UP")}
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                </a>
-              </>
-            )}
+          <h1 className="page-title mb-4">Erasmus+</h1>
+          <p className="text-lg text-gray-600">
+            {t("Thirrjet për mobilitet nga universitetet e Kosovës dhe bursat Erasmus Mundus për master, në një vend.")}
           </p>
         </header>
 
-        <div className="mb-10">
-          <div className="grid gap-3 md:grid-cols-[1.4fr_0.8fr_0.8fr]">
-            <label className="relative">
-              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={t("Kërko universitet, vend, program...")}
-                className="input-srh pl-12"
-              />
-            </label>
-            <select value={country} onChange={(e) => setCountry(e.target.value)} className="input-srh">
-              <option value="">{t("Të gjitha vendet")}</option>
-              {countryOptions.map((item) => (
-                <option key={item} value={item}>{t(item)}</option>
-              ))}
-            </select>
-            <select value={month} onChange={(e) => setMonth(e.target.value)} className="input-srh">
-              <option value="">{t("Të gjitha")}</option>
-              {monthOptions.map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
-          </div>
+        <div role="tablist" className="mb-8 inline-flex gap-2 rounded-2xl border border-gray-200 bg-surface p-1.5">
+          <button type="button" role="tab" aria-selected={tab === "thirrjet"} onClick={() => choose("thirrjet")} className={tabCls("thirrjet")}>
+            <Globe className="h-4 w-4" aria-hidden />
+            {t("Thirrjet e universiteteve")}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "mundus"} onClick={() => choose("mundus")} className={tabCls("mundus")}>
+            <GraduationCap className="h-4 w-4" aria-hidden />
+            {t("Bursat Erasmus Mundus")}
+          </button>
         </div>
 
-        <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((item) => {
-            const destination = getCountry(item);
-            return (
-              <li key={`${item.title}-${item.date}-${item.url}`}>
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex h-full flex-col rounded-2xl border border-gray-200 bg-surface p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-burgundy-600/40 hover:shadow-md"
-                >
-                  <div className="mb-3 flex items-baseline justify-between gap-4 text-xs font-semibold">
-                    <span className="text-burgundy-600">{t(destination.label)}</span>
-                    {item.date && (
-                      <time className="tabular-nums text-gray-500" dateTime={item.date}>
-                        {formatDate(item.date)}
-                      </time>
-                    )}
-                  </div>
-                  <h2 className="flex-1 font-display text-xl font-bold leading-snug text-navy-900 group-hover:text-burgundy-600">
-                    {item.name}
-                  </h2>
-                  <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-burgundy-600">
-                    {isListingOnlyUrl(item.url) ? t("Hap listën te UP") : t("Hap thirrjen")}
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                  </span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-
-        {filtered.length === 0 && (
-          <div className="surface-card mx-auto max-w-xl p-10 text-center">
-            <Globe className="mx-auto mb-4 h-12 w-12 text-gray-500" />
-            <h2 className="text-2xl font-semibold text-navy-900">{t("Nuk u gjet asgjë")}</h2>
-            <p className="mt-2 text-gray-600">
-              {t("Provoni të ndryshoni kërkimin, vendin ose muajin.")}
-            </p>
+        {error ? (
+          <p role="alert" className="surface-card p-8 text-center font-semibold text-burgundy-600">
+            {t(error)}
+          </p>
+        ) : !data ? (
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" role="status" aria-busy="true">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-48 animate-pulse rounded-2xl bg-surface" />
+            ))}
           </div>
+        ) : tab === "mundus" ? (
+          <MundusView programmes={data.programmes || []} checkedAt={data.programmes_checked_at} />
+        ) : (
+          <CallsView calls={data.calls || []} checkedAt={data.calls_checked_at} />
         )}
       </div>
     </div>

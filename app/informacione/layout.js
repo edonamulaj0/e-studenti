@@ -1,7 +1,7 @@
 export const metadata = {
   title: "Rreth nesh",
   description:
-    "Transparencë, privatësi, kontakt dhe informacion rreth platformës Student Resource Hub.",
+    "Kush e ndërton E-Studenti, si kontrollohen materialet, si bëhesh ambasador dhe si na kontakton.",
 };
 
 export default function InformacioneLayout({ children }) {

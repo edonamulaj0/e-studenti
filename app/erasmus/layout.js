@@ -1,7 +1,10 @@
 export const metadata = {
-  title: "Erasmus+ (Universiteti i Prishtinës)",
+  title: "Erasmus+",
   description:
-    "Thirrje dhe mobilitete Erasmus+ nga lista e mundësive të Universitetit të Prishtinës.",
+    "Thirrjet Erasmus+ për mobilitet nga universitetet e Kosovës dhe bursat Erasmus Mundus për master, në një vend.",
+  alternates: {
+    canonical: "https://e-studenti.com/erasmus",
+  },
 };
 
 export default function ErasmusLayout({ children }) {

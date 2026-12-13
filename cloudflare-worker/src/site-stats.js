@@ -1,7 +1,12 @@
 import { assignMaterialSlugs } from "./material-slug.js";
 
-export const TRACKING_SINCE_DATE = "2026-07-07";
-export const TRACKING_SINCE_LABEL = "7 KORRIK 2026";
+// The public statistics count from here. Views were tracked from 7 July 2026,
+// but the page starts at a round month rather than the exact launch day.
+export const TRACKING_SINCE_DATE = "2026-08-01";
+export const TRACKING_SINCE_LABEL = "gushti 2026";
+
+/** The later of two YYYY-MM-DD dates: nothing before TRACKING_SINCE_DATE is ever shown. */
+const notBeforeStart = (date) => (date && date > TRACKING_SINCE_DATE ? date : TRACKING_SINCE_DATE);
 
 export const STATS_PERIODS = ["24h", "7d", "30d", "365d"];
 
@@ -148,12 +153,12 @@ async function getTrackingSince(env) {
   const row = await env.DB.prepare(
     "SELECT tracking_since FROM site_stats WHERE id = 1"
   ).first();
-  if (row?.tracking_since) return row.tracking_since;
+  if (row?.tracking_since) return notBeforeStart(row.tracking_since);
   try {
     const firstEvent = await env.DB.prepare(
       "SELECT MIN(created_at) as since FROM material_stat_events"
     ).first();
-    if (firstEvent?.since) return firstEvent.since.slice(0, 10);
+    if (firstEvent?.since) return notBeforeStart(firstEvent.since.slice(0, 10));
   } catch {
     // table may not exist yet during first migration
   }
@@ -359,7 +364,7 @@ export async function loadSiteStats(env, period = "7d") {
       cached = JSON.parse(row.payload);
       cached.computed_at = row.computed_at || cached.computed_at;
       cached.tracking_since = row.tracking_since || cached.tracking_since;
-      cached.tracking_since_label = cached.tracking_since_label || TRACKING_SINCE_LABEL;
+      cached.tracking_since_label = TRACKING_SINCE_LABEL;
     } catch {
       cached = null;
     }
@@ -369,9 +374,11 @@ export async function loadSiteStats(env, period = "7d") {
     cached = await computeSiteStats(env);
     if (cached) await storeSiteStats(env, cached);
   } else {
-    const staleCache = Object.values(cached.periods).some(
-      (entry) => entry?.available === false || !Array.isArray(entry?.trend)
-    );
+    // A cache counted from an earlier start (before the start moved) is recomputed too.
+    const staleCache =
+      !cached.tracking_since ||
+      cached.tracking_since < TRACKING_SINCE_DATE ||
+      Object.values(cached.periods).some((entry) => entry?.available === false || !Array.isArray(entry?.trend));
     if (staleCache) {
       cached = await computeSiteStats(env);
       if (cached) await storeSiteStats(env, cached);
@@ -385,7 +392,7 @@ export async function loadSiteStats(env, period = "7d") {
 
   return {
     tracking_since: cached?.tracking_since || TRACKING_SINCE_DATE,
-    tracking_since_label: cached?.tracking_since_label || TRACKING_SINCE_LABEL,
+    tracking_since_label: TRACKING_SINCE_LABEL,
     computed_at: cached?.computed_at,
     period: normalizedPeriod,
     stats: periodStats,

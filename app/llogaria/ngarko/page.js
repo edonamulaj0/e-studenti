@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Pause, Play, RotateCw, Trash2, Upload } from "lucide-react";
 import { WORKER_URL } from "../../lib/worker-url";
+import { useLatest, useLocationSearch } from "../../lib/use-client";
 import { fetchCurrentUser } from "../../lib/auth";
 import { DEFAULT_UNIVERSITY, MATERIAL_TYPES, facultiesFor } from "../../lib/material-options";
 import { UNIVERSITIES } from "../../lib/placement";
@@ -90,6 +91,32 @@ function sendUpload({ form, clientUploadId, onProgress, register }) {
   });
 }
 
+/**
+ * What a link to this page fills in. From Kërkesat (`?request=`): the request's
+ * subject, and the uploads are linked to it so its askers hear when it is
+ * published. From a faculty or university page: that place.
+ */
+function prefillFromSearch(search) {
+  const params = new URLSearchParams(search);
+  const requestId = Number(params.get("request"));
+  if (!Number.isInteger(requestId) || requestId <= 0) {
+    const university = params.get("university");
+    const faculty = (params.get("faculty") || "").toUpperCase();
+    if (!university && !faculty) return {};
+    return { defaults: { ...(university ? { university } : {}), ...(faculty ? { faculty } : {}) } };
+  }
+  const type = MATERIAL_TYPES.includes(params.get("type")) ? params.get("type") : "";
+  const fromRequest = {
+    request_id: requestId,
+    university: params.get("university") || DEFAULT_UNIVERSITY,
+    faculty: (params.get("faculty") || "").toUpperCase(),
+    subject: params.get("subject") || "",
+    type,
+    typeLocked: Boolean(type),
+  };
+  return { defaults: fromRequest, answering: fromRequest };
+}
+
 export default function NgarkoPage() {
   const router = useRouter();
   const t = useT();
@@ -101,10 +128,8 @@ export default function NgarkoPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [attempted, setAttempted] = useState(false);
 
-  const rowsRef = useRef(rows);
-  rowsRef.current = rows;
-  const defaultsRef = useRef(defaults);
-  defaultsRef.current = defaults;
+  const rowsRef = useLatest(rows);
+  const defaultsRef = useLatest(defaults);
   const requests = useRef(new Map());
   const resumeTimer = useRef(null);
 
@@ -114,37 +139,17 @@ export default function NgarkoPage() {
     });
   }, [router]);
 
-  // Arriving from Kërkesat: the request's subject fills the shared fields, and
-  // the uploads are linked to it so its askers hear when it is published.
+  // Arriving from Kërkesat or a faculty page: the link fills the shared fields
+  // (applied once the URL can be read, after hydration).
+  const search = useLocationSearch();
+  const [appliedSearch, setAppliedSearch] = useState(null);
   const [answering, setAnswering] = useState(null);
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const requestId = Number(params.get("request"));
-    if (!Number.isInteger(requestId) || requestId <= 0) {
-      // From a faculty or university page: start on that place.
-      const university = params.get("university");
-      const faculty = (params.get("faculty") || "").toUpperCase();
-      if (university || faculty) {
-        setDefaults((current) => ({
-          ...current,
-          ...(university ? { university } : {}),
-          ...(faculty ? { faculty } : {}),
-        }));
-      }
-      return;
-    }
-    const type = MATERIAL_TYPES.includes(params.get("type")) ? params.get("type") : "";
-    const fromRequest = {
-      request_id: requestId,
-      university: params.get("university") || DEFAULT_UNIVERSITY,
-      faculty: (params.get("faculty") || "").toUpperCase(),
-      subject: params.get("subject") || "",
-      type,
-      typeLocked: Boolean(type),
-    };
-    setDefaults((current) => ({ ...current, ...fromRequest }));
-    setAnswering(fromRequest);
-  }, []);
+  if (search !== null && search !== appliedSearch) {
+    setAppliedSearch(search);
+    const prefill = prefillFromSearch(search);
+    if (prefill.defaults) setDefaults((current) => ({ ...current, ...prefill.defaults }));
+    if (prefill.answering) setAnswering(prefill.answering);
+  }
 
   const patchRow = useCallback((id, patch) => {
     setRows((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)));
@@ -176,7 +181,6 @@ export default function NgarkoPage() {
         inferred: inferMetadata(file.name),
         overrides: {},
         hash: "",
-        hashing: false,
         hashFailed: false,
         checked: false,
         duplicate: null,
@@ -186,18 +190,22 @@ export default function NgarkoPage() {
     ]);
   };
 
-  // Hash files one at a time while the user fills in the form.
+  // Hash files one at a time, in order, while the user fills in the form.
+  const nextToHash = rows.find(
+    (row) => !row.hash && !row.hashFailed && row.status === "ready" && !validateFile(row.file)
+  );
+  const hashingId = nextToHash?.id ?? null;
+  const hashingFile = nextToHash?.file ?? null;
   useEffect(() => {
-    if (rows.some((row) => row.hashing)) return;
-    const next = rows.find(
-      (row) => !row.hash && !row.hashFailed && row.status === "ready" && !validateFile(row.file)
-    );
-    if (!next) return;
-    patchRow(next.id, { hashing: true });
-    sha256Hex(next.file)
-      .then((hash) => patchRow(next.id, { hash, hashing: false }))
-      .catch(() => patchRow(next.id, { hashFailed: true, hashing: false }));
-  }, [rows, patchRow]);
+    if (!hashingId) return undefined;
+    let cancelled = false;
+    sha256Hex(hashingFile)
+      .then((hash) => !cancelled && patchRow(hashingId, { hash }))
+      .catch(() => !cancelled && patchRow(hashingId, { hashFailed: true }));
+    return () => {
+      cancelled = true;
+    };
+  }, [hashingId, hashingFile, patchRow]);
 
   // Ask the server which of the hashed files already exist. Hashes finish one
   // by one, so wait a moment and send what has accumulated as a single request.
@@ -231,7 +239,7 @@ export default function NgarkoPage() {
       }
     }, 500);
     return () => clearTimeout(timer);
-  }, [rows]);
+  }, [rows, rowsRef]);
 
   const batchDuplicates = findBatchDuplicates(rows);
   const isDuplicate = (row) => Boolean(row.duplicate || batchDuplicates.has(row.id));
@@ -296,7 +304,7 @@ export default function NgarkoPage() {
       });
       finishRow(id, result);
     },
-    [patchRow, finishRow]
+    [patchRow, finishRow, rowsRef, defaultsRef]
   );
 
   useEffect(() => {
@@ -581,7 +589,7 @@ export default function NgarkoPage() {
                         <p className="text-xs text-srh-navy/70">{formatMegabytes(row.file.size)}MB</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <StatusBadge row={row} />
+                        <StatusBadge row={row} hashing={row.id === hashingId} />
                         {row.status === "uploading" && (
                           <button type="button" onClick={() => cancelRow(row.id)} className="btn-outline min-h-[36px] px-3 py-1 text-xs">
                             {t("Anulo")}
@@ -806,10 +814,10 @@ const STATUS_LABELS = {
   skipped: { text: "U kapërcye", className: "bg-srh-cream text-srh-navy/70" },
 };
 
-function StatusBadge({ row }) {
+function StatusBadge({ row, hashing }) {
   const t = useT();
   let label = STATUS_LABELS[row.status] || STATUS_LABELS.ready;
-  if (row.status === "ready" && row.hashing) label = { text: "Duke kontrolluar…", className: label.className };
+  if (row.status === "ready" && hashing) label = { text: "Duke kontrolluar…", className: label.className };
   if (row.status === "done" && row.resultStatus === "pending") {
     label = { text: "Në pritje të shqyrtimit", className: "bg-warning-amber/15 text-warning-text" };
   }

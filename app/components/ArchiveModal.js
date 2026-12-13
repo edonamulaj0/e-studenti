@@ -43,106 +43,80 @@ function inflateCapped(zipFile, limit) {
   });
 }
 
+async function fetchArchive(material) {
+  // Through the Cloudflare Worker proxy, to avoid CORS issues.
+  const response = await fetch(`${WORKER_URL}/?action=proxy&url=${encodeURIComponent(material.r2Url)}`, {
+    cache: "no-cache",
+  });
+  if (!response.ok) throw new Error(`Dështoi ngarkimi: ${response.status}`);
+  const buffer = await response.arrayBuffer();
+  if (!buffer || buffer.byteLength === 0) {
+    throw new Error("Skedari është bosh ose nuk mund të ngarkohet");
+  }
+  return buffer;
+}
+
+/** The archive's file list, and for ZIPs the archive itself so single files can be taken out. */
+async function readArchive(material) {
+  const fileType = material.fileType?.toLowerCase();
+  if (fileType !== "zip" && fileType !== "rar") return { files: [], zip: null };
+  const buffer = await fetchArchive(material);
+  let files;
+  let zip = null;
+  if (fileType === "zip") {
+    const { default: JSZip } = await import("jszip");
+    zip = await JSZip.loadAsync(buffer);
+    files = [];
+    zip.forEach((relativePath, file) => {
+      if (!file.dir) {
+        files.push({ name: relativePath, size: file._data?.uncompressedSize || 0, isFolder: false });
+      }
+    });
+  } else {
+    // RAR entries are listed from the headers; single files cannot be taken out, only the whole archive.
+    const { listRarEntries } = await import("../lib/rar-listing");
+    files = listRarEntries(new Uint8Array(buffer))
+      .filter((entry) => !entry.dir)
+      .map((entry) => ({ name: entry.path, size: entry.size || 0, isFolder: false }));
+  }
+  if (files.length === 0) throw new Error("Arkivi është bosh");
+  files.sort((a, b) => a.name.localeCompare(b.name));
+  return { files, zip };
+}
+
 export default function ArchiveModal({ isOpen, onClose, material }) {
+  if (!isOpen || !material) return null;
+  // Keyed, so opening another archive starts from a clean state.
+  return <ArchiveContents key={material.id ?? material.r2Url} onClose={onClose} material={material} />;
+}
+
+function ArchiveContents({ onClose, material }) {
   const t = useT();
   const [files, setFiles] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [zipObject, setZipObject] = useState(null);
   const [downloadError, setDownloadError] = useState("");
 
   useEffect(() => {
-    if (isOpen && material) {
-      loadArchiveContents();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the modal opens or the material changes; the loaders are recreated each render
-  }, [isOpen, material]);
-
-  const loadArchiveContents = async () => {
-    setLoading(true);
-    setError(null);
-    setFiles([]);
-    setZipObject(null);
-    setDownloadError("");
-
-    try {
-      const fileType = material.fileType?.toLowerCase();
-
-      if (fileType === "zip") {
-        await loadZipContents();
-      } else if (fileType === "rar") {
-        await loadRarContents();
-      }
-    } catch (err) {
-      console.error("Gabim gjatë ngarkimit të arkivit:", err);
-      setError(
-        "Nuk mund të ngarkohet përmbajtja e arkivit. Ju lutemi shkarkoni skedarin."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadZipContents = async () => {
-    try {
-      // Use Cloudflare Worker proxy to avoid CORS issues
-      const proxyUrl = `${WORKER_URL}/?action=proxy&url=${encodeURIComponent(
-        material.r2Url
-      )}`;
-
-      const response = await fetch(proxyUrl, {
-        cache: "no-cache",
+    let cancelled = false;
+    readArchive(material)
+      .then(({ files: list, zip }) => {
+        if (cancelled) return;
+        setFiles(list);
+        setZipObject(zip);
+      })
+      .catch((err) => {
+        console.error("Gabim gjatë ngarkimit të arkivit:", err);
+        if (!cancelled) setError("Nuk mund të ngarkohet përmbajtja e arkivit. Ju lutemi shkarkoni skedarin.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
-
-      if (!response.ok) {
-        throw new Error(`Dështoi ngarkimi: ${response.status}`);
-      }
-
-      const arrayBuffer = await response.arrayBuffer();
-
-      if (!arrayBuffer || arrayBuffer.byteLength === 0) {
-        throw new Error("Skedari është bosh ose nuk mund të ngarkohet");
-      }
-
-      const { default: JSZip } = await import("jszip");
-      const zip = await JSZip.loadAsync(arrayBuffer);
-
-      setZipObject(zip);
-
-      const fileList = [];
-      zip.forEach((relativePath, file) => {
-        if (!file.dir) {
-          fileList.push({
-            name: relativePath,
-            size: file._data?.uncompressedSize || 0,
-            isFolder: false,
-          });
-        }
-      });
-
-      if (fileList.length === 0) throw new Error("Arkivi është bosh");
-      fileList.sort((a, b) => a.name.localeCompare(b.name));
-      setFiles(fileList);
-    } catch (err) {
-      console.error("Gabim ZIP:", err);
-      throw err;
-    }
-  };
-
-  /** RAR entries are listed from the headers; single files cannot be taken out, only the whole archive. */
-  const loadRarContents = async () => {
-    const response = await fetch(`${WORKER_URL}/?action=proxy&url=${encodeURIComponent(material.r2Url)}`, {
-      cache: "no-cache",
-    });
-    if (!response.ok) throw new Error(`Dështoi ngarkimi: ${response.status}`);
-    const { listRarEntries } = await import("../lib/rar-listing");
-    const fileList = listRarEntries(new Uint8Array(await response.arrayBuffer()))
-      .filter((entry) => !entry.dir)
-      .map((entry) => ({ name: entry.path, size: entry.size || 0, isFolder: false }));
-    if (fileList.length === 0) throw new Error("Arkivi është bosh");
-    fileList.sort((a, b) => a.name.localeCompare(b.name));
-    setFiles(fileList);
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [material]);
 
   const downloadFile = async (file) => {
     try {
@@ -195,10 +169,8 @@ export default function ArchiveModal({ isOpen, onClose, material }) {
     return <FileText className="w-5 h-5 text-srh-crimson" />;
   };
 
-  if (!isOpen) return null;
-
   return (
-    <ModalOverlay open={isOpen} onClose={onClose}>
+    <ModalOverlay open onClose={onClose}>
       <div
         className="flex max-h-[80vh] w-full max-w-3xl flex-col rounded-2xl border border-srh-cream bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}

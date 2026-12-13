@@ -58,7 +58,7 @@ describe("material-stats", () => {
 });
 
 describe("site-stats periods", () => {
-  const now = Date.parse("2026-07-14T12:00:00.000Z");
+  const now = Date.parse("2026-08-08T12:00:00.000Z");
 
   it("detects when a period extends before tracking launch", () => {
     expect(periodHasPreTrackingGap("7d", TRACKING_SINCE_DATE, now)).toBe(false);
@@ -67,7 +67,8 @@ describe("site-stats periods", () => {
   });
 
   it("exposes fixed Albanian launch label", () => {
-    expect(TRACKING_SINCE_LABEL).toBe("7 KORRIK 2026");
+    expect(TRACKING_SINCE_DATE).toBe("2026-08-01");
+    expect(TRACKING_SINCE_LABEL).toBe("gushti 2026");
     expect(STATS_PERIOD_LABELS["7d"]).toBe("7 ditët e fundit");
   });
 });

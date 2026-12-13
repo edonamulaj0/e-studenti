@@ -22,6 +22,7 @@ import {
   sanitizeResourceLinkForPublic,
 } from "./resource-links.js";
 import { loadSiteStats, refreshSiteStats } from "./site-stats.js";
+import { ERASMUS_STATUSES, validateErasmusCall } from "./erasmus.js";
 import {
   bytesToBase64Url,
   challengeOf,
@@ -4504,6 +4505,121 @@ async function handleModerateResourceLink(request, env) {
   return jsonResponse({ success: true, status });
 }
 
+// ── Erasmus+ ─────────────────────────────────────────────────────────────────
+
+const ERASMUS_CALL_COLUMNS =
+  "id, university, title, url, host, country, published_on, deadline, note, source, status, created_at, reviewed_at";
+
+/**
+ * The public Erasmus page: published calls from the past year, closed ones
+ * included for two months so students see what each university offers, the
+ * Erasmus Mundus catalogue, and when each was last read.
+ */
+async function handleErasmus(env) {
+  if (!env.DB) return databaseUnavailableResponse();
+  const [calls, programmes, sync] = await Promise.all([
+    env.DB.prepare(
+      `SELECT id, university, title, url, host, country, published_on, deadline, note
+       FROM erasmus_calls
+       WHERE status = 'published'
+         AND (deadline IS NULL OR deadline >= date('now', '-60 days'))
+         AND COALESCE(published_on, substr(created_at, 1, 10)) >= date('now', '-365 days')
+       ORDER BY COALESCE(published_on, substr(created_at, 1, 10)) DESC, id DESC
+       LIMIT 300`
+    ).all(),
+    env.DB.prepare("SELECT project_id, name, acronym, site_url FROM erasmus_programmes ORDER BY name LIMIT 500").all(),
+    env.DB.prepare("SELECT source, last_ok_at FROM erasmus_sync").all(),
+  ]);
+  const lastOk = (rows) => rows.map((r) => r.last_ok_at).filter(Boolean).sort().at(-1) || null;
+  const syncRows = sync.results || [];
+  const response = jsonResponse({
+    calls: calls.results || [],
+    programmes: programmes.results || [],
+    calls_checked_at: lastOk(syncRows.filter((r) => r.source !== "mundus")),
+    programmes_checked_at: lastOk(syncRows.filter((r) => r.source === "mundus")),
+  });
+  response.headers.set("Cache-Control", "public, max-age=300");
+  return response;
+}
+
+async function handleModeratorErasmus(request, env) {
+  if (!env.DB) return databaseUnavailableResponse();
+  const user = await getUserFromRequest(request, env);
+  if (!user || !userIsModerator(user)) return jsonResponse({ error: "Unauthorized" }, 401);
+
+  const [drafts, published, sync] = await Promise.all([
+    env.DB.prepare(
+      `SELECT ${ERASMUS_CALL_COLUMNS} FROM erasmus_calls WHERE status = 'draft'
+       ORDER BY COALESCE(published_on, substr(created_at, 1, 10)) DESC, id DESC LIMIT 200`
+    ).all(),
+    env.DB.prepare(
+      `SELECT ${ERASMUS_CALL_COLUMNS} FROM erasmus_calls WHERE status = 'published'
+       ORDER BY COALESCE(reviewed_at, created_at) DESC LIMIT 100`
+    ).all(),
+    env.DB.prepare("SELECT source, last_run_at, last_ok_at, found, last_error FROM erasmus_sync ORDER BY source").all(),
+  ]);
+  return jsonResponse({ drafts: drafts.results || [], published: published.results || [], sync: sync.results || [] });
+}
+
+/**
+ * The moderator's one action on calls. Without an id it adds a call (published
+ * at once, from a site the sync cannot read); with an id and the call's fields
+ * it corrects and sets its status; with an id and only a status it publishes,
+ * dismisses or unpublishes it as it is.
+ */
+async function handleSaveErasmusCall(request, env) {
+  if (!env.DB) return databaseUnavailableResponse();
+  const user = await getUserFromRequest(request, env);
+  if (!user || !userIsModerator(user)) return jsonResponse({ error: "Unauthorized" }, 401);
+
+  const body = await request.json().catch(() => ({}));
+  const status = String(body.status || "published");
+  if (!ERASMUS_STATUSES.includes(status)) return jsonResponse({ error: "Statusi nuk është i vlefshëm." }, 400);
+  const id = body.id === undefined || body.id === null ? null : Number(body.id);
+  if (id !== null && !(Number.isInteger(id) && id > 0)) return jsonResponse({ error: "ID i pavlefshëm." }, 400);
+  const hasFields = body.title !== undefined || id === null;
+
+  let call = null;
+  if (hasFields) {
+    const checked = validateErasmusCall(body);
+    if ("error" in checked) return jsonResponse({ error: checked.error }, 400);
+    call = checked.call;
+  }
+
+  if (id === null) {
+    const insert = await env.DB.prepare(
+      `INSERT OR IGNORE INTO erasmus_calls
+        (fingerprint, source, university, title, url, host, country, published_on, deadline, note, status, moderator_id, reviewed_at)
+       VALUES (?, 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+    )
+      .bind(call.url, call.university, call.title, call.url, call.host, call.country, call.published_on, call.deadline, call.note, status, user.id)
+      .run();
+    if (!Number(insert.meta?.changes || 0)) {
+      return jsonResponse({ error: "Kjo thirrje është shtuar tashmë. Gjeni dhe ndryshoni atë ekzistuese." }, 409);
+    }
+    return jsonResponse({ success: true, id: insert.meta.last_row_id });
+  }
+
+  const existing = await env.DB.prepare("SELECT id FROM erasmus_calls WHERE id = ?").bind(id).first();
+  if (!existing) return jsonResponse({ error: "Thirrja nuk u gjet." }, 404);
+
+  if (call) {
+    await env.DB.prepare(
+      `UPDATE erasmus_calls
+       SET university = ?, title = ?, url = ?, host = ?, country = ?, published_on = ?, deadline = ?, note = ?,
+           status = ?, moderator_id = ?, reviewed_at = datetime('now')
+       WHERE id = ?`
+    )
+      .bind(call.university, call.title, call.url, call.host, call.country, call.published_on, call.deadline, call.note, status, user.id, id)
+      .run();
+  } else {
+    await env.DB.prepare("UPDATE erasmus_calls SET status = ?, moderator_id = ?, reviewed_at = datetime('now') WHERE id = ?")
+      .bind(status, user.id, id)
+      .run();
+  }
+  return jsonResponse({ success: true, id });
+}
+
 /**
  * Streams a file from the media domain so previews are same-origin.
  *
@@ -4750,6 +4866,7 @@ const POST_ONLY_ACTIONS = new Set([
   "rate-material",
   "track-view",
   "track-download",
+  "save-erasmus-call",
 ]);
 
 const worker = {
@@ -4813,6 +4930,8 @@ const worker = {
       "search-misses",
       "dismiss-search-miss",
       "low-rated",
+      "moderator-erasmus",
+      "save-erasmus-call",
     ];
     const publicActions = [
       "materials",
@@ -4840,6 +4959,7 @@ const worker = {
       "passkey-login",
       "material-rating",
       "rate-material",
+      "erasmus",
     ];
 
     // Actions that change state are POST only. The session cookie is SameSite=Lax,
@@ -5048,6 +5168,15 @@ const worker = {
           break;
         case "site-statistics":
           response = await handleSiteStatistics(url, env);
+          break;
+        case "erasmus":
+          response = await handleErasmus(env);
+          break;
+        case "moderator-erasmus":
+          response = await handleModeratorErasmus(request, env);
+          break;
+        case "save-erasmus-call":
+          response = await handleSaveErasmusCall(request, env);
           break;
         default:
           response = jsonResponse({ error: "Invalid action" }, 400);

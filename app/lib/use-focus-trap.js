@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+import { useLatest } from "./use-client";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -27,8 +28,7 @@ function focusableIn(root) {
  * - calls `onEscape` on Escape.
  */
 export function useFocusTrap(active, containerRef, onEscape) {
-  const onEscapeRef = useRef(onEscape);
-  onEscapeRef.current = onEscape;
+  const onEscapeRef = useLatest(onEscape);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -80,5 +80,5 @@ export function useFocusTrap(active, containerRef, onEscape) {
         opener.focus({ preventScroll: true });
       }
     };
-  }, [active, containerRef]);
+  }, [active, containerRef, onEscapeRef]);
 }

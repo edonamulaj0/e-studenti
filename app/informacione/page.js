@@ -1,93 +1,103 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Shield,
-  Users,
-  Code,
-  Mail,
-  Github,
-  MessageSquare,
-  ArrowRight,
-  Send,
-  HelpCircle,
-} from "lucide-react";
-import { WORKER_URL } from "../lib/worker-url";
-import { FAQ_TEASER } from "../lib/faq-content";
 import Link from "next/link";
+import { ArrowRight, ArrowUpRight, Github, Instagram, Send } from "lucide-react";
+import { WORKER_URL } from "../lib/worker-url";
+import { PHOTOS } from "../lib/photos";
 import ViberIcon, { VIBER_URL } from "../components/ViberIcon";
+import Photo from "../components/Photo";
+import Section from "../components/Section";
 import { useT } from "../components/Preferences";
+import { useSearchParam } from "../lib/use-client";
+
+const GITHUB_URL = "https://github.com/edonamulaj0/e-studenti";
+const INSTAGRAM_URL = "https://www.instagram.com/estudenti.hub";
 
 const SUBJECTS = ["Raportoj material", "Kërkesë heqjeje", "Problem teknik", "Bashkëpunim", "Tjetër"];
 
-function SectionCard({ id, icon: Icon, title, children }) {
-  const t = useT();
-  return (
-    <section
-      id={id}
-      className="surface-card scroll-mt-28 grid gap-6 p-6 md:grid-cols-[4.5rem_1fr] md:p-8"
-    >
-      <div className="flex md:items-stretch">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-burgundy-50 text-burgundy-600 md:h-full md:min-h-20 md:w-full">
-          <Icon className="h-7 w-7 md:h-9 md:w-9" aria-hidden />
-        </span>
-      </div>
-      <div>
-        <h2 className="mb-6 font-display text-2xl font-semibold text-navy-900">
-          {t(title)}
-        </h2>
-        {children}
-      </div>
-    </section>
-  );
-}
+/** The path a material takes, from a student's notes to everyone's screen. */
+const STEPS = [
+  {
+    title: "Studentët ngarkojnë",
+    text: "Shënime, ushtrime dhe provime nga lëndët që i kanë kaluar, me emrin e tyre ose anonimisht.",
+  },
+  {
+    title: "Moderatorët kontrollojnë",
+    text: "Materialet e reja shikohen para se të dalin: a lexohen, a janë te lënda e duhur, a lejohen të ndahen. Çdo raportim kontrollohet.",
+  },
+  {
+    title: "Të gjithë i marrin falas",
+    text: "Për t'i parë dhe shkarkuar nuk të duhet llogari. Llogaria duhet vetëm për të ngarkuar dhe për të ndjekur lëndët.",
+  },
+];
 
-export default function InformacionePage() {
-  const t = useT();
-  const [contributors, setContributors] = useState([]);
-  const [loadingContributors, setLoadingContributors] = useState(true);
-  const [senderName, setSenderName] = useState("");
-  const [subject, setSubject] = useState(SUBJECTS[0]);
-  const [message, setMessage] = useState("");
-  const [contactStatus, setContactStatus] = useState("idle");
-  const [contactError, setContactError] = useState("");
+/** What an ambassador does, in the order they usually start. */
+const AMBASSADOR_TASKS = [
+  "Sjell materialet dhe provimet e viteve të kaluara nga fakulteti yt.",
+  "Kontrollon materialet e reja të lëndëve që i njeh.",
+  "Na tregon kur ndryshon diçka: afatet, konkursi, oraret.",
+];
 
+const PRINCIPLES = [
+  {
+    title: "Falas, përgjithmonë",
+    text: "Pa reklama, pa abonime dhe pa shitje të dhënash. Kjo nuk ndryshon.",
+  },
+  {
+    title: "Jo zyrtare",
+    text: "Jemi studentë. Asnjë universitet nuk na mbështet dhe ne nuk flasim në emër të tyre.",
+  },
+  {
+    title: "Kodi i hapur",
+    text: "Kushdo mund ta lexojë kodin në GitHub dhe të shohë si punon faqja.",
+    href: GITHUB_URL,
+    linkLabel: "Shiko kodin",
+    external: true,
+  },
+  {
+    title: "Autorët vendosin",
+    text: "Nëse një material është yti dhe do që ta heqim, e heqim sa më shpejt.",
+    href: "/informacione?subject=K%C3%ABrkes%C3%AB%20heqjeje#kontakt",
+    linkLabel: "Kërko heqjen",
+  },
+];
+
+/** People who uploaded materials, read live; the web contributor is added by hand. */
+function useContributors() {
+  const [contributors, setContributors] = useState(null);
   useEffect(() => {
     let active = true;
-
-    async function loadContributors() {
-      try {
-        const res = await fetch(`${WORKER_URL}/?action=contributors`);
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "Fetch failed");
-        if (active) {
-          setContributors(Array.isArray(data.contributors) ? data.contributors : []);
-        }
-      } catch {
-        if (active) setContributors([]);
-      } finally {
-        if (active) setLoadingContributors(false);
-      }
-    }
-
-    loadContributors();
+    fetch(`${WORKER_URL}/?action=contributors`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => active && setContributors(Array.isArray(data?.contributors) ? data.contributors : []))
+      .catch(() => active && setContributors([]));
     return () => {
       active = false;
     };
   }, []);
+  if (contributors === null) return null;
+  return [
+    ...contributors.filter((c) => `${c.name || ""} ${c.surname || ""}`.trim() !== "Leart Lama"),
+    { name: "Leart", surname: "Lama", webNote: "Kontriboi në web" },
+  ];
+}
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const requestedSubject = params.get("subject");
-    if (requestedSubject && SUBJECTS.includes(requestedSubject)) {
-      setSubject(requestedSubject);
-    }
-  }, []);
+function ContactForm() {
+  const t = useT();
+  const [senderName, setSenderName] = useState("");
+  // Links elsewhere can pick the subject, e.g. ?subject=Bashkëpunim#kontakt
+  const requested = useSearchParam("subject");
+  const [chosenSubject, setSubject] = useState(null);
+  const subject = chosenSubject ?? (SUBJECTS.includes(requested) ? requested : SUBJECTS[0]);
+  const [message, setMessage] = useState("");
+  const [status, setStatus] = useState("idle");
+  const [error, setError] = useState("");
 
-  const submitContact = async (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-    setContactStatus("sending");
-    setContactError("");
+    setStatus("sending");
+    setError("");
     try {
       const res = await fetch(`${WORKER_URL}/?action=contact`, {
         method: "POST",
@@ -96,401 +106,264 @@ export default function InformacionePage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Dërgimi dështoi.");
-      setContactStatus("success");
+      setStatus("success");
       setSenderName("");
       setSubject(SUBJECTS[0]);
       setMessage("");
     } catch (err) {
-      setContactStatus("error");
-      setContactError(err.message || "Dërgimi dështoi.");
+      setStatus("error");
+      setError(err.message || "Dërgimi dështoi.");
     }
   };
 
-  const visibleContributors = [
-    ...contributors.filter(
-      (c) => `${c.name || ""} ${c.surname || ""}`.trim() !== "Leart Lama"
-    ),
-    { name: "Leart", surname: "Lama", webNote: "Kontriboi në web" },
-  ];
+  return (
+    <form onSubmit={submit} className="space-y-5 rounded-3xl border border-gray-200 bg-surface p-6 md:p-8">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold text-navy-900">{t("Emri juaj")}</span>
+          <input required value={senderName} onChange={(e) => setSenderName(e.target.value)} className="input-srh" />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold text-navy-900">{t("Subjekti")}</span>
+          <select required value={subject} onChange={(e) => setSubject(e.target.value)} className="input-srh">
+            {SUBJECTS.map((item) => (
+              <option key={item} value={item}>
+                {t(item)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-semibold text-navy-900">{t("Mesazhi")}</span>
+        <textarea
+          required
+          minLength={10}
+          maxLength={2000}
+          rows={6}
+          value={message}
+          onChange={(e) => setMessage(e.target.value.slice(0, 2000))}
+          className="input-srh min-h-[150px] resize-y py-3"
+        />
+        <span className="mt-1 block text-right text-xs text-gray-500">{message.length}/2000</span>
+      </label>
+
+      {status === "success" && (
+        <p role="status" className="rounded-2xl border border-success-green/20 bg-success-green/10 p-4 font-semibold text-success-text">
+          {t("Mesazhi juaj u pranua. Për përgjigje direkte, na shkruani në Instagram: @estudenti.hub.")}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-2xl border border-burgundy-600/20 bg-burgundy-50 p-4 font-semibold text-burgundy-600">
+          {t(error)}
+        </p>
+      )}
+
+      <button type="submit" disabled={status === "sending"} className="btn-primary w-full text-base sm:w-auto sm:px-8">
+        <Send className="h-5 w-5" aria-hidden />
+        {status === "sending" ? t("Duke dërguar...") : t("Dërgo mesazhin")}
+      </button>
+    </form>
+  );
+}
+
+/** A channel to reach us: one row each, the same height. */
+function Channel({ href, icon: Icon, label, value }) {
+  const t = useT();
+  return (
+    <li>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group flex min-h-[72px] items-center gap-4 py-3"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-burgundy-50 text-burgundy-600">
+          <Icon className="h-5 w-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-bold uppercase tracking-wider text-gray-500">{label}</span>
+          <span className="block truncate font-semibold text-navy-900 group-hover:text-burgundy-600">{t(value)}</span>
+        </span>
+        <ArrowUpRight className="h-4 w-4 shrink-0 text-gray-400 group-hover:text-burgundy-600" aria-hidden />
+      </a>
+    </li>
+  );
+}
+
+export default function InformacionePage() {
+  const t = useT();
+  const contributors = useContributors();
 
   return (
-    <div className="page-shell">
-      <div className="section-shell">
-        <header className="mb-12 max-w-3xl">
-          <p className="page-kicker mb-5">{t("Rreth platformës")}</p>
-          <h1 className="page-title mb-5">
-            {t("Rreth nesh")}
-          </h1>
-          <p className="page-subtitle max-w-3xl text-lg leading-7 md:text-xl md:leading-7">
-            {t("E-Studenti është një iniciativë komunitare e ndërtuar nga studentë — jo platformë zyrtare e asnjë universiteti.")}
-          </p>
-          <div className="mt-6 rounded-2xl border border-burgundy-600/20 bg-burgundy-50/60 p-5 text-sm leading-relaxed text-navy-900">
-            <strong>{t("Jo zyrtare:")}</strong>{" "}
-            {t("Nuk jemi të autorizuar, të miratuar ose të mbështetur nga asnjë universitet. Materialet janë kontribute vullnetare të komunitetit.")}
-          </div>
-          <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold">
-            <Link href="/statistikat" className="text-burgundy-600 hover:underline">
-              {t("Statistikat")}
-            </Link>
-            <Link href="/privatesia" className="text-burgundy-600 hover:underline">
-              {t("Privatësia")}
-            </Link>
-            <Link href="/kushtet" className="text-burgundy-600 hover:underline">
-              {t("Kushtet")}
-            </Link>
-          </div>
-        </header>
-
-        <div className="grid gap-8 lg:grid-cols-[16rem_1fr] lg:items-start">
-          <aside className="hidden rounded-3xl border border-gray-200 bg-surface/80 p-4 shadow-sm backdrop-blur-sm lg:sticky lg:top-28 lg:block">
-            {[
-              ["#misioni", "Misioni"],
-              ["#privatesia", "Privatësia"],
-              ["#autoret", "Autorët"],
-              ["#kontribuesit", "Kontribuesit"],
-            ].map(([href, label]) => (
-              <a
-                key={href}
-                href={href}
-                className="block rounded-2xl px-4 py-3 text-sm font-semibold text-gray-600 transition-colors hover:bg-burgundy-50 hover:text-burgundy-600"
-              >
-                {t(label)}
-              </a>
-            ))}
-            <Link
-              href="/statistikat"
-              className="block rounded-2xl px-4 py-3 text-sm font-semibold text-gray-600 transition-colors hover:bg-burgundy-50 hover:text-burgundy-600"
-            >
-              {t("Statistikat")}
-            </Link>
-            <Link
-              href="/rreth-nesh/pyetje-te-shpeshta"
-              className="block rounded-2xl px-4 py-3 text-sm font-semibold text-gray-600 transition-colors hover:bg-burgundy-50 hover:text-burgundy-600"
-            >
-              {t("Pyetje të shpeshta")}
-            </Link>
-            {[
-              ["#kodi", "Kodi"],
-              ["#kontakt", "Kontakti"],
-            ].map(([href, label]) => (
-              <a
-                key={href}
-                href={href}
-                className="block rounded-2xl px-4 py-3 text-sm font-semibold text-gray-600 transition-colors hover:bg-burgundy-50 hover:text-burgundy-600"
-              >
-                {t(label)}
-              </a>
-            ))}
-          </aside>
-
-          <div className="space-y-8 md:space-y-10">
-          <SectionCard id="misioni" icon={Shield} title="Misioni dhe transparenca">
-            <div className="space-y-4 text-base leading-relaxed text-gray-600 md:text-lg md:leading-7">
-              <p>
-                {t("Synojmë t'i ndihmojmë studentët të gjejnë materiale studimore, lidhje burimesh dhe informacion fakulteti — me transparencë, respekt për autorët dhe pa monetizim.")}
-              </p>
-              <p>
-                {t("E-Studenti është ndërtuar me synim zero-fitimi — vetëm për të ndihmuar studentët. Nuk do të ketë kurrë monetizim: pa reklama, pa abonime të paguara dhe pa shitje të dhënave. Ky angazhim është i përhershëm.")}
-              </p>
-              <div className="grid gap-4 md:grid-cols-2">
-                {[
-                  ["Jo zyrtare", "Komunitet studentor, jo universitet"],
-                  ["Transparent", "Kodi publik në GitHub"],
-                  ["Privat", "Anonimitet real në kërkim/API publike"],
-                  ["Jofitimprurëse", "Pa monetizim — kurrë"],
-                ].map(([title, text]) => (
-                  <div key={title} className="rounded-2xl border border-gray-200 bg-navy-100/50 p-5">
-                    <h3 className="font-semibold text-navy-900">{t(title)}</h3>
-                    <p className="mt-2 text-sm text-gray-600">{t(text)}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </SectionCard>
-
-          <SectionCard id="autoret" icon={Code} title="Të drejtat e autorit">
-            <p className="mb-6 text-base leading-relaxed text-gray-600 md:text-lg md:leading-7">
-              {t("Respektojmë të drejtat e autorëve dhe krijuesve të përmbajtjes.")}
+    <div className="bg-cream-50">
+      {/* Who we are, in two sentences */}
+      <section className="border-b border-gray-200/80 px-6 pb-16 pt-14 md:px-12 md:pb-24 md:pt-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <p className="page-kicker mb-5">{t("Rreth nesh")}</p>
+            <h1 className="page-title">{t("Nga studentët, për studentët.")}</h1>
+            <p className="mt-6 max-w-xl text-lg leading-8 text-gray-600 md:text-xl md:leading-9">
+              {t(
+                "E-Studenti nisi sepse materialet e mira humbnin nëpër grupe dhe telefona. Tani i mbledhim në një vend, bashkë me gjithçka që të duhet për të zgjedhur dhe për të përfunduar studimet."
+              )}
             </p>
-            <div className="grid md:grid-cols-2 gap-5">
-              <div className="rounded-2xl border border-gray-200 bg-navy-100/50 p-5">
-                <h3 className="mb-3 font-semibold text-navy-900">{t("Për autorët")}</h3>
-                <ul className="space-y-2 text-sm text-gray-600 md:text-base">
-                  <li>{t("• Kërkesë për heqje — përgjigje sa më shpejt")}</li>
-                  <li>{t("• Heqje pa pyetje të panevojshme")}</li>
-                  <li>{t("• Respekt për kërkesat ligjore")}</li>
-                </ul>
-              </div>
-              <div className="rounded-2xl border border-gray-200 bg-surface p-5">
-                <h3 className="mb-3 font-semibold text-navy-900">{t("Kontakt heqjeje")}</h3>
-                <div className="space-y-3 text-sm md:text-base">
-                  <a
-                    href="#kontakt"
-                    className="flex items-center gap-2 font-semibold text-burgundy-600 hover:underline"
-                  >
-                    <Mail className="w-4 h-4" />
-                    {t("Formulari i kontaktit")}
-                  </a>
-                  <a
-                    href="https://github.com/edonamulaj0/e-studenti"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 font-semibold text-navy-900 hover:text-burgundy-600"
-                  >
-                    <Github className="w-4 h-4" />
-                    GitHub
-                  </a>
-                  <a
-                    href="https://www.instagram.com/estudenti.hub"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 font-semibold text-burgundy-600 hover:underline"
-                  >
-                    <MessageSquare className="w-4 h-4" />
-                    @estudenti.hub
-                  </a>
-                </div>
-              </div>
-            </div>
-          </SectionCard>
+            <p className="mt-4 text-sm text-gray-500">
+              {t("Faqe komunitare, jo e lidhur zyrtarisht me asnjë universitet.")}
+            </p>
+          </div>
+          <Photo photo={PHOTOS.philosophy} priority />
+        </div>
+      </section>
 
-          <SectionCard id="kontribuesit" icon={Users} title="Kontribuesit">
-            <p className="mb-6 text-base italic text-gray-600">
+      {/* How a material gets here */}
+      <Section title="Si funksionon" text="Çdo material kalon nëpër të njëjtat tre hapa.">
+        <ol className="grid gap-6 md:grid-cols-3">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="border-t-2 border-navy-900 pt-6">
+              <p className="font-display text-4xl font-bold tabular-nums text-burgundy-600">
+                {String(i + 1).padStart(2, "0")}
+              </p>
+              <h3 className="mt-4 font-sans text-xl font-bold text-navy-900">{t(step.title)}</h3>
+              <p className="mt-2 leading-relaxed text-gray-600">{t(step.text)}</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      {/* The people: ambassadors wanted, and everyone who has shared so far */}
+      <Section id="ekipi" title="Njerëzit" className="bg-surface/60">
+        <div className="grid gap-12 lg:grid-cols-[1fr_2fr]">
+          <div>
+            <h3 className="font-sans text-xl font-bold text-navy-900">{t("Bëhu ambasador")}</h3>
+            <p className="mt-2 leading-relaxed text-gray-600">
+              {t("Në çdo fakultet duam një student që i njeh lëndët dhe njerëzit. Ambasadori:")}
+            </p>
+            <ul className="mt-4 space-y-3">
+              {AMBASSADOR_TASKS.map((task) => (
+                <li key={task} className="flex gap-3 leading-relaxed text-gray-700">
+                  <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-burgundy-600" aria-hidden />
+                  {t(task)}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <a href={VIBER_URL} target="_blank" rel="noopener noreferrer" className="btn-viber px-6">
+                <ViberIcon className="h-5 w-5" />
+                {t("Na shkruaj në Viber")}
+              </a>
+              <Link
+                href="/ambasadoret"
+                className="inline-flex items-center gap-1.5 font-bold text-burgundy-600 hover:underline"
+              >
+                {t("Më shumë")}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="font-sans text-xl font-bold text-navy-900">{t("Kontribuesit")}</h3>
+            <p className="mt-2 leading-relaxed text-gray-600">
               {t("Faleminderit studentëve dhe profesorëve që kanë ndarë burime.")}
             </p>
-            {loadingContributors && (
-              <div className="grid sm:grid-cols-3 gap-4">
-                {[0, 1, 2].map((item) => (
-                  <div
-                    key={item}
-                    className="h-24 animate-pulse rounded-2xl bg-gray-200"
-                  />
-                ))}
-              </div>
-            )}
-            {!loadingContributors && visibleContributors.length === 0 && (
-              <p className="rounded-2xl border border-gray-200 bg-navy-100/50 p-4 text-gray-600">
-                {t("Kontribuesit do të shfaqen këtu pasi materiali i parë të ngarkohet.")}
-              </p>
-            )}
-            {!loadingContributors && visibleContributors.length > 0 && (
-              <div className="grid sm:grid-cols-2 gap-4">
-                {visibleContributors.map((c, index) => (
-                  <div
-                    key={`${c.name}-${c.surname}-${index}`}
-                    className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-surface p-4"
-                  >
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-burgundy-50 text-sm font-bold text-burgundy-600">
-                      {c.name?.[0]}{c.surname?.[0]}
-                    </span>
-                    <div>
-                      <p className="font-semibold text-navy-900">
-                        {c.name} {c.surname}
-                      </p>
-                      {c.webNote ? (
-                        <p className="mt-1 text-sm text-gray-600">{t(c.webNote)}</p>
-                      ) : (
-                        <p className="mt-1 text-sm text-gray-600">
-                          {c.faculty || t("Fakulteti")} · {t("{n} materiale", { n: c.material_count })}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </SectionCard>
-
-          <SectionCard id="faq" icon={HelpCircle} title="Pyetje të shpeshta">
-            <p className="mb-6 text-base leading-relaxed text-gray-600 md:text-lg md:leading-7">
-              {t("Përgjigje të shpejta për pyetjet më të zakonshme rreth platformës.")}
-            </p>
-            <div className="space-y-4">
-              {FAQ_TEASER.map((item) => (
-                <div
-                  key={item.question}
-                  className="rounded-2xl border border-gray-200 bg-navy-100/50 p-5"
-                >
-                  <h3 className="font-semibold text-navy-900">{t(item.question)}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                    {t(item.answer)}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <Link
-              href="/rreth-nesh/pyetje-te-shpeshta"
-              className="mt-6 inline-flex items-center gap-2 font-semibold text-burgundy-600 hover:text-burgundy-700"
-            >
-              {t("Shiko të gjitha pyetjet")}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </SectionCard>
-
-          <SectionCard id="kodi" icon={Code} title="Kodi i hapur">
-            <div className="space-y-5">
-              <div className="rounded-2xl border border-gray-200 bg-navy-100/50 p-5">
-                <h3 className="mb-2 font-semibold text-navy-900">{t("Transparencë")}</h3>
-                <ul className="space-y-2 text-sm text-gray-600 md:text-base">
-                  <li>{t("• Struktura dhe funksionimi të verifikueshëm nga kodi")}</li>
-                  <li>{t("• Pa funksionalitet të fshehur")}</li>
-                </ul>
-              </div>
-              <a
-                href="https://github.com/edonamulaj0/e-studenti"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-center justify-between gap-4 rounded-2xl bg-ink p-5 text-white transition-all hover:-translate-y-0.5 hover:bg-burgundy-600 hover:shadow-md"
-              >
-                <div>
-                  <p className="font-bold text-lg">GitHub</p>
-                  <p className="text-sm text-white/60">{t("Shiko kodin")}</p>
-                </div>
-                <ArrowRight className="w-6 h-6 group-hover:translate-x-0.5 transition-transform" />
-              </a>
-            </div>
-          </SectionCard>
-
-          <SectionCard id="kufizime" icon={Shield} title="Vërejtje dhe kufizime">
-            <div className="grid gap-6 text-sm text-gray-600 md:grid-cols-2 md:text-base">
-              <div>
-                <h3 className="mb-2 font-semibold text-navy-900">{t("Përgjegjësia")}</h3>
-                <ul className="space-y-2">
-                  <li>{t("• Vetëm për qëllime edukative")}</li>
-                  <li>{t("• Verifikoni saktësinë me burimet zyrtare")}</li>
-                  <li>{t("• Përmbajtja mund të jetë e vjetër")}</li>
-                </ul>
-              </div>
-              <div>
-                <h3 className="mb-2 font-semibold text-navy-900">{t("Përdorimi")}</h3>
-                <ul className="space-y-2">
-                  <li>{t("• Respektoni ligjet dhe autorët")}</li>
-                  <li>{t("• Përdorni në mënyrë etike")}</li>
-                </ul>
-              </div>
-            </div>
-          </SectionCard>
-
-          <SectionCard id="kontakt" icon={Mail} title="Kontakti">
-            <div>
-              <div className="mb-6 grid gap-4 sm:grid-cols-2">
-                <a
-                  href="https://www.instagram.com/estudenti.hub"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex items-center gap-3 rounded-2xl bg-[#f4f2fe] p-5 transition-all hover:-translate-y-0.5 hover:shadow-sm"
-                >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-burgundy-600/10 text-burgundy-600">
-                    <MessageSquare className="h-6 w-6" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500">
-                      Instagram
-                    </span>
-                    <span className="block truncate font-semibold text-burgundy-600 group-hover:underline">
-                      @estudenti.hub
-                    </span>
-                  </span>
-                </a>
-                <a
-                  href={VIBER_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex items-center gap-3 rounded-2xl bg-[#f4f2fe] p-5 transition-all hover:-translate-y-0.5 hover:shadow-sm"
-                >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#7360f2]/15 text-[#7360f2]">
-                    <ViberIcon className="h-6 w-6" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500">
-                      Viber
-                    </span>
-                    <span className="block truncate font-semibold text-[#7360f2] group-hover:underline">
-                      {t("Bashkohu në grup")}
-                    </span>
-                  </span>
-                </a>
-              </div>
-              <p className="mb-6 text-sm leading-relaxed text-gray-600">
-                {t("Formulari më poshtë mund të përdoret për raporte ose njoftime, por për përgjigje direkte ju lutemi shkruani në Instagram.")}
-              </p>
-
-              <form onSubmit={submitContact} className="space-y-5">
-                <label className="block">
-                  <span className="mb-1.5 block text-sm font-semibold text-navy-900">
-                    {t("Emri juaj")}
-                  </span>
-                  <input
-                    required
-                    value={senderName}
-                    onChange={(e) => setSenderName(e.target.value)}
-                    className="input-srh"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-sm font-semibold text-navy-900">
-                    {t("Subjekti")}
-                  </span>
-                  <select
-                    required
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    className="input-srh"
-                  >
-                    {SUBJECTS.map((item) => (
-                      <option key={item} value={item}>{t(item)}</option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-sm font-semibold text-navy-900">
-                    {t("Mesazhi")}
-                  </span>
-                  <textarea
-                    required
-                    minLength={10}
-                    maxLength={2000}
-                    rows={7}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value.slice(0, 2000))}
-                    className="input-srh min-h-[160px] resize-y py-3"
-                  />
-                  <span className="mt-1 block text-right text-xs text-gray-500">
-                    {message.length}/2000
-                  </span>
-                </label>
-
-                {contactStatus === "success" && (
-                  <p className="rounded-2xl border border-success-green/20 bg-success-green/10 p-4 font-semibold text-success-text">
-                    {t("Mesazhi juaj u pranua. Për përgjigje direkte, na shkruani në Instagram: @estudenti.hub.")}
-                  </p>
-                )}
-                {contactError && (
-                  <p className="rounded-2xl border border-burgundy-600/20 bg-burgundy-50 p-4 font-semibold text-burgundy-600">
-                    {t(contactError)}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={contactStatus === "sending"}
-                  className="btn-primary w-full text-base"
-                >
-                  <Send className="h-5 w-5" />
-                  {contactStatus === "sending" ? t("Duke dërguar...") : t("Dërgo mesazhin")}
-                </button>
-              </form>
-            </div>
-          </SectionCard>
+            <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+              {contributors === null
+                ? [0, 1, 2, 3].map((i) => (
+                    <li key={i} className="h-[76px] animate-pulse rounded-2xl bg-gray-200" aria-hidden />
+                  ))
+                : contributors.map((c, index) => (
+                    <li
+                      key={`${c.name}-${c.surname}-${index}`}
+                      className="flex min-h-[76px] items-center gap-4 rounded-2xl border border-gray-200 bg-surface p-4"
+                    >
+                      <span
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-bold text-white"
+                        aria-hidden
+                      >
+                        {c.name?.[0]}
+                        {c.surname?.[0]}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-navy-900">
+                          {c.name} {c.surname}
+                        </span>
+                        <span className="block truncate text-sm text-gray-600">
+                          {c.webNote
+                            ? t(c.webNote)
+                            : `${c.faculty || t("Fakulteti")} · ${t("{n} materiale", { n: c.material_count })}`}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+            </ul>
           </div>
         </div>
+      </Section>
 
-        <p className="mx-auto mt-12 max-w-2xl text-center text-base italic text-gray-600">
-          {t("Faleminderit që përdorni E-Studenti — së bashku për një komunitet më të hapur.")}
+      {/* What does not change */}
+      <Section title="Parimet tona">
+        <ul className="grid gap-x-12 gap-y-10 border-t border-gray-200 pt-10 sm:grid-cols-2 lg:grid-cols-4">
+          {PRINCIPLES.map((item) => (
+            <li key={item.title}>
+              <h3 className="font-sans text-lg font-bold text-navy-900">{t(item.title)}</h3>
+              <p className="mt-2 leading-relaxed text-gray-600">{t(item.text)}</p>
+              {item.href &&
+                (item.external ? (
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-burgundy-600 hover:underline"
+                  >
+                    {t(item.linkLabel)}
+                    <ArrowUpRight className="h-4 w-4" aria-hidden />
+                  </a>
+                ) : (
+                  <Link
+                    href={item.href}
+                    className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-burgundy-600 hover:underline"
+                  >
+                    {t(item.linkLabel)}
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Link>
+                ))}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-10 text-sm text-gray-600">
+          {t("Rregullat e plota:")}{" "}
+          <Link href="/kushtet" className="font-semibold text-burgundy-600 hover:underline">
+            {t("Kushtet")}
+          </Link>
+          {" · "}
+          <Link href="/privatesia" className="font-semibold text-burgundy-600 hover:underline">
+            {t("Privatësia")}
+          </Link>
+          {" · "}
+          <Link href="/statistikat" className="font-semibold text-burgundy-600 hover:underline">
+            {t("Statistikat")}
+          </Link>
         </p>
-      </div>
+      </Section>
+
+      {/* Contact: the quick channels beside the form */}
+      <Section id="kontakt" className="pt-0 md:pt-0">
+        <div className="grid gap-10 lg:grid-cols-[1fr_2fr] lg:gap-12">
+          <div>
+            <h2 className="font-display text-3xl font-bold leading-tight text-navy-900 md:text-4xl">{t("Kontakti")}</h2>
+            <p className="mt-3 max-w-sm leading-relaxed text-gray-600">
+              {t("Për përgjigje të shpejtë, na shkruaj në Instagram. Formulari është për raportime dhe kërkesa.")}
+            </p>
+            <ul className="mt-6 divide-y divide-gray-200 border-y border-gray-200">
+              <Channel href={INSTAGRAM_URL} icon={Instagram} label="Instagram" value="@estudenti.hub" />
+              <Channel href={VIBER_URL} icon={ViberIcon} label="Viber" value="Bashkohu në grup" />
+              <Channel href={GITHUB_URL} icon={Github} label="GitHub" value="Kodi i faqes" />
+            </ul>
+          </div>
+          <ContactForm />
+        </div>
+      </Section>
     </div>
   );
 }
