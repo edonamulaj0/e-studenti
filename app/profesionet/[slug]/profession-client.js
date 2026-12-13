@@ -129,7 +129,9 @@ export default function ProfessionClient({ slug, programmes }) {
                   <ul className="mt-2 space-y-1.5">
                     {group.items.map((p) => (
                       <li key={p.id} className="flex flex-col gap-0.5 text-sm sm:flex-row sm:justify-between sm:gap-6">
-                        <span className="text-gray-800">{p.name}</span>
+                        <Link href={p.href} className="text-gray-800 hover:text-burgundy-600 hover:underline">
+                          {p.name}
+                        </Link>
                         <span className="shrink-0 text-gray-500">
                           {[t(p.level), `${p.ects} ECTS`, p.campus].filter(Boolean).join(" · ")}
                         </span>

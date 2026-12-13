@@ -58,7 +58,7 @@ Early reading: curriculum data is easiest where an institution publishes plain H
 
 ## 6. First public pages
 
-`scripts/build-directory-data.mjs` turns the CSV into `app/data/universities.json`. The site shows it at `/universitetet` (cards), `/universitetet/<slug>` (programmes by level, Bachelor to PhD) and `/krahaso` (two programmes side by side). The old `/fakultetet` pages still exist but are no longer linked from the navigation.
+`scripts/build-directory-data.mjs` turns the CSV into `app/data/universities.json`. The site shows it at `/universitetet` (cards), `/universitetet/<slug>` (faculties, or study fields where the list names no faculties, then every programme), `/universitetet/<slug>/<faculty-or-field>` (its programmes by level), `/universitetet/<slug>/<faculty-or-field>/<programme>` (one programme, with its curriculum from `app/data/courses.json` where we have one) and `/krahaso` (two programmes side by side). The URL rules live in `shared/units.mjs`. The old `/fakultetet` pages redirect to the matching faculty (`public/_redirects`).
 
 ## 7. Where study plans and syllabi actually live (survey, 2026-10-11)
 

@@ -223,6 +223,134 @@ const sections = {
   "Të përshtatet?": "Does it suit you?",
   "Bëj testin e interesave dhe shiko sa përputhet ky profesion me atë që të pëlqen.":
     "Take the interest test and see how well this profession matches what you enjoy.",
+  "Hyr":
+    "Sign in",
+  "Fushat e studimit":
+    "Fields of study",
+  "Hap një fakultet për programet, departamentet, kontaktin dhe materialet e tij.":
+    "Open a faculty for its programmes, departments, contacts and materials.",
+  "Lista zyrtare e akreditimit nuk i ndan programet e këtij institucionit sipas fakulteteve, ndaj i kemi grupuar sipas fushës së studimit.":
+    "The official accreditation list does not sort this institution's programmes by faculty, so we have grouped them by field of study.",
+  "Të gjitha programet":
+    "All programmes",
+  "Ku të çojnë këto studime":
+    "Where these studies lead",
+  "Profesione që lidhen me programet e mësipërme. Hap njërin për të parë çfarë bën gjatë ditës.":
+    "Professions linked to the programmes above. Open one to see what the work involves day to day.",
+  "Fakultetet e tjera":
+    "Other faculties",
+  "Fushat e tjera":
+    "Other fields",
+  "Plani mësimor":
+    "Curriculum",
+  "Ku të çon ky program":
+    "Where this programme leads",
+  "Programe të tjera këtu":
+    "Other programmes here",
+  "Fakultet":
+    "Faculty",
+  "Fushë studimi":
+    "Field of study",
+  "Materialet e fakultetit":
+    "Faculty materials",
+  "Materialet e kësaj fushe":
+    "Materials in this field",
+  "1 fushë studimi":
+    "1 field of study",
+  "{n} fusha studimi":
+    "{n} fields of study",
+  "Mensa":
+    "Canteen",
+  "Ushqimi kushton 15 € në muaj. Mensa është e hapur dy herë në ditë.":
+    "Meals cost €15 a month. The canteen opens twice a day.",
+  "Orari":
+    "Hours",
+  "Mesditë":
+    "Midday",
+  "Mbrëmje":
+    "Evening",
+  "Orari na u tregua nga studentët që hanë aty, sepse Qendra nuk e publikon. Mund të ndryshojë gjatë pushimeve dhe afateve të provimeve.":
+    "Students who eat there gave us these hours, as the Center does not publish them. They may change during holidays and exam periods.",
+  "Sa racione jepen në ditë dhe çfarë ka zakonisht në menu nuk janë publikuar. Nëse ha në mensë ose banon në konvikt, na trego në Viber dhe e shtojmë.":
+    "How many meals are served a day and what is usually on the menu are not published. If you eat at the canteen or live in the dorms, tell us on Viber and we will add it.",
+  "Platformë komunitare për studentët në Kosovë: nga zgjedhja e programit, te materialet e lëndëve, te banimi dhe Erasmus.":
+    "A community platform for students in Kosovo: from choosing a programme, to course materials, to housing and Erasmus.",
+  "Pyet në grupin në Viber":
+    "Ask in the Viber group",
+  "Ke një pyetje?":
+    "Have a question?",
+  "Të gjitha faqet":
+    "All pages",
+  "Jo e lidhur zyrtarisht me asnjë universitet.":
+    "Not officially affiliated with any university.",
+  "Haxhi Zeka, Pejë":
+    "Haxhi Zeka, Peja",
+  "Ukshin Hoti, Prizren":
+    "Ukshin Hoti, Prizren",
+  "Konviktet":
+    "Dorms",
+  "Mensa dhe orari":
+    "Canteen and hours",
+  "Si aplikohet":
+    "How to apply",
+  "Universitetet publike dhe private, me fakultetet, programet dhe lëndët e tyre.":
+    "Public and private universities, with their faculties, programmes and courses.",
+  "Të gjitha institucionet e akredituara në Kosovë. Hap një universitet për fakultetet e tij, pastaj një fakultet për programet, dhe një program për lëndët sipas vitit.":
+    "Every accredited institution in Kosovo. Open a university for its faculties, then a faculty for its programmes, and a programme for its courses by year.",
+  "Studentët që e përfaqësojnë E-Studenti në fakultetin dhe universitetin e tyre.":
+    "The students who represent E-Studenti at their faculty and university.",
+  "Sa materiale janë ndarë, sa shikohen e shkarkohen, dhe ku.":
+    "How many materials have been shared, how often they are viewed and downloaded, and where.",
+  "Materialet, shikimet, shkarkimet, kontribuesit më aktivë dhe aktiviteti sipas fakultetit, pa të dhëna për persona.":
+    "Materials, views, downloads, the most active contributors and activity by faculty, with no data on individuals.",
+  "Hyrja e Fakultetit Filozofik në kampusin e Universitetit të Prishtinës":
+    "The entrance of the Faculty of Philosophy on the University of Prishtina campus",
+  "Në çdo fakultet dhe universitet, një student që e njeh nga brenda. Ambasadorët sjellin materialet, i kontrollojnë dhe na tregojnë çfarë ndryshon, që faqja të jetë e saktë për të gjithë.":
+    "At every faculty and university, a student who knows it from the inside. Ambassadors bring in materials, check them and tell us what changes, so the site stays accurate for everyone.",
+  "Një student për çdo fakultet të Universitetit të Prishtinës, dhe një për çdo universitet tjetër. Vendet bosh presin dikë.":
+    "One student for each faculty of the University of Prishtina, and one for every other university. The empty spots are waiting for someone.",
+  "Emri yt shfaqet në këtë faqe dhe në faqen e fakultetit tënd.":
+    "Your name appears on this page and on your faculty's page.",
+  "Universitetet e tjera":
+    "Other universities",
+  "Universiteti yt?":
+    "Your university?",
+  "Kërkojmë ambasador për çdo universitet tjetër":
+    "We are looking for an ambassador at every other university",
+  "Hap programin":
+    "Open the programme",
+  "Ambasadori:":
+    "Ambassador:",
+  "Ambasadori ynë këtu:":
+    "Our ambassador here:",
+  "Fakultet i {uni}.":
+    "A faculty of {uni}.",
+  "Programet e {uni} në këtë fushë. Lista zyrtare e akreditimit nuk i ndan sipas fakulteteve.":
+    "{uni}'s programmes in this field. The official accreditation list does not sort them by faculty.",
+  "Programe":
+    "Programmes",
+  "Programet":
+    "Programmes",
+  "Ambasadori":
+    "Ambassador",
+  "e njeh këtë fakultet nga brenda. Pyete në grupin në Viber.":
+    "knows this faculty from the inside. Ask them in the Viber group.",
+  "Ende askush. Studion këtu? Bëhu ambasadori i parë.":
+    "Nobody yet. Do you study here? Become the first ambassador.",
+  "Rreth ambasadorëve":
+    "About ambassadors",
+  "Viti {n}":
+    "Year {n}",
+  "Pa vit të caktuar":
+    "No set year",
+  "Semestri {n}":
+    "Semester {n}",
+  "zgjedhore":
+    "elective",
+  "Sipas faqes së institucionit. Lëndët mund të kenë ndryshuar që atëherë.":
+    "As listed on the institution's website. The courses may have changed since.",
+  "Nuk e kemi ende planin mësimor të këtij programi. Nëse studion këtu, na dërgo listën e lëndëve në Viber dhe e shtojmë.":
+    "We do not have this programme's curriculum yet. If you study here, send us the list of courses on Viber and we will add it.",
 };
 
 export default sections;

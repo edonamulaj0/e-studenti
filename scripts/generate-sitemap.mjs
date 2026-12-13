@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { assignMaterialSlugs } from "../shared/material-slug.mjs";
-import { FACULTY_CODES } from "../shared/material-options.mjs";
+import { programmeHref, unitOf, unitHref } from "../shared/units.mjs";
 import { PROFESSIONS } from "../shared/careers.mjs";
 
 const SITE_URL = "https://e-studenti.com";
@@ -9,11 +9,12 @@ const WORKER_URL =
   process.env.NEXT_PUBLIC_WORKER_URL ||
   "https://api.e-studenti.com";
 
-const { universities } = JSON.parse(
+const { universities, programmes } = JSON.parse(
   fs.readFileSync(path.join(process.cwd(), "app/data/universities.json"), "utf8")
 );
 
-const FACULTY_SLUGS = FACULTY_CODES.map((code) => code.toLowerCase());
+// One page per faculty or study field that has programmes, and one per programme.
+const UNIT_PATHS = [...new Set(programmes.map((p) => unitHref(p.uni, unitOf(p).slug)))];
 
 function urlEntry(loc, changefreq = "weekly", priority = "0.7") {
   return `  <url>
@@ -52,7 +53,6 @@ async function main() {
     "/materialet",
     "/burime",
     "/kerkesat",
-    "/fakultetet",
     "/universitetet",
     "/erasmus",
     "/informacione",
@@ -76,9 +76,8 @@ async function main() {
     ...staticPaths.map((pathName) => urlEntry(`${SITE_URL}${pathName}`, "weekly", pathName === "/" ? "1.0" : "0.8")),
     ...PROFESSIONS.map((p) => urlEntry(`${SITE_URL}/profesionet/${p.slug}`, "monthly", "0.6")),
     ...universities.map((u) => urlEntry(`${SITE_URL}/universitetet/${u.slug}`, "monthly", "0.7")),
-    ...FACULTY_SLUGS.map((slug) =>
-      urlEntry(`${SITE_URL}/fakultetet/${slug}`, "monthly", "0.7")
-    ),
+    ...UNIT_PATHS.map((unitPath) => urlEntry(`${SITE_URL}${unitPath}`, "monthly", "0.7")),
+    ...programmes.map((p) => urlEntry(`${SITE_URL}${programmeHref(p)}`, "monthly", "0.6")),
     ...subjects.map((subject) => urlEntry(`${SITE_URL}/lenda/${subject.slug}`, "weekly", "0.7")),
     ...materials.map((material) =>
       urlEntry(`${SITE_URL}/materialet/${material.slug}`, "weekly", "0.6")

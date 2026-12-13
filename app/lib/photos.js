@@ -30,4 +30,14 @@ export const PHOTOS = {
     licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Students%E2%80%99_Menza_(canteen)_02.jpg",
   },
+  philosophy: {
+    src: "/images/campus/fakulteti-filozofik.webp",
+    width: 1280,
+    height: 960,
+    alt: "Hyrja e Fakultetit Filozofik në kampusin e Universitetit të Prishtinës",
+    author: "Bdx",
+    license: "CC0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:University_of_Pristina_-_Faculty_of_Philosophy,_entrance.JPG",
+  },
 };

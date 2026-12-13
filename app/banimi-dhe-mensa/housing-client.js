@@ -26,6 +26,12 @@ const WHO = [
   "Kush ka shkelur rregullat e Qendrës së Studentëve nuk pranohet.",
 ];
 
+// Opening hours from students who eat there (December 2026); the Center does not publish them.
+const MEAL_HOURS = [
+  { label: "Mesditë", value: "10:00–14:00" },
+  { label: "Mbrëmje", value: "17:00–20:00" },
+];
+
 const POINTS = [
   { label: "Nota mesatare", value: "5–15 pikë" },
   { label: "Largësia nga Prishtina", value: "1–10 pikë" },
@@ -175,8 +181,23 @@ export default function HousingClient() {
         </ul>
       </Section>
 
-      <Split title="Kush mund të aplikojë" className="pt-0 md:pt-0">
+      <Split id="banimi" title="Kush mund të aplikojë" className="pt-0 md:pt-0">
         <Dots items={WHO} />
+      </Split>
+
+      <Split
+        id="mensa"
+        title="Mensa"
+        text="Ushqimi kushton 15 € në muaj. Mensa është e hapur dy herë në ditë."
+        className="pt-0 md:pt-0"
+      >
+        <h3 className="font-sans text-lg font-bold text-navy-900">{t("Orari")}</h3>
+        <div className="mt-3">
+          <Rows rows={MEAL_HOURS} />
+        </div>
+        <p className="mt-4 text-sm leading-relaxed text-gray-500">
+          {t("Orari na u tregua nga studentët që hanë aty, sepse Qendra nuk e publikon. Mund të ndryshojë gjatë pushimeve dhe afateve të provimeve.")}
+        </p>
       </Split>
 
       <Split
@@ -298,7 +319,7 @@ export default function HousingClient() {
             </h2>
             <p className="mt-3 text-base leading-relaxed text-white/75 md:text-lg">
               {t(
-                "Orari i mensës dhe sa racione jepen në ditë nuk janë publikuar në faqen e Qendrës. Nëse banon në konvikt, na trego në Viber dhe e shtojmë."
+                "Sa racione jepen në ditë dhe çfarë ka zakonisht në menu nuk janë publikuar. Nëse ha në mensë ose banon në konvikt, na trego në Viber dhe e shtojmë."
               )}
             </p>
           </div>

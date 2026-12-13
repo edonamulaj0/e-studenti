@@ -4,7 +4,7 @@ import { T } from "../components/Preferences";
 export const metadata = {
   title: "Statistikat",
   description:
-    "Statistika publique agregate të E-Studenti: materiale, shikime, shkarkime, kontribues dhe aktivitet sipas fakultetit.",
+    "Statistika publike agregate të E-Studenti: materiale, shikime, shkarkime, kontribues dhe aktivitet sipas fakultetit.",
   alternates: {
     canonical: "https://e-studenti.com/statistikat",
   },

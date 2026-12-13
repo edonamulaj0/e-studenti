@@ -127,7 +127,7 @@ const translations = {
     "This programme aims at a basic pedagogical education, focusing on subjects that address theoretical and practical aspects in the pedagogical, social and cultural spheres",
   "Fakulteti i Arkitekturës përqendrohet posaçërisht në disiplinat e dizajnit arkitektonik, planifikimit urban dhe dizajnit mjedisor.":
     "The Faculty of Architecture focuses specifically on the disciplines of architectural design, urban planning and environmental design.",
-  "Fakulteti i Bujqësisë dheVeterinarisë ofron arsim në shkencat bujqësore, mjekësinë veterinare dhe fusha të tjera që mbështesin zhvillimin rural.":
+  "Fakulteti i Bujqësisë dhe Veterinarisë ofron arsim në shkencat bujqësore, mjekësinë veterinare dhe fusha të tjera që mbështesin zhvillimin rural.":
     "The Faculty of Agriculture and Veterinary offers education in agricultural sciences, veterinary medicine and other fields that support rural development.",
   "FEFS ofron programe në edukim fizik, menaxhim sportiv, kineziologji dhe disiplina të lidhura me sportin dhe aktivitetin fizik.":
     "FEFS offers programmes in physical education, sports management, kinesiology and disciplines related to sport and physical activity.",

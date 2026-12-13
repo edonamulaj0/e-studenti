@@ -36,9 +36,9 @@ export const NAV_GROUPS = [
       {
         href: "/universitetet",
         label: "Universitetet",
-        text: "Universitetet publike dhe private, me programet dhe kuotat e tyre.",
+        text: "Universitetet publike dhe private, me fakultetet, programet dhe lëndët e tyre.",
         details:
-          "Të gjitha institucionet e akredituara në Kosovë, me programet, nivelin, kreditet ECTS, kuotat dhe qytetin ku mësohet.",
+          "Të gjitha institucionet e akredituara në Kosovë. Hap një universitet për fakultetet e tij, pastaj një fakultet për programet, dhe një program për lëndët sipas vitit.",
       },
       {
         href: "/krahaso",
@@ -52,12 +52,6 @@ export const NAV_GROUPS = [
         text: "Provimet e viteve të kaluara, të ndara nga ata që i kanë dhënë.",
         details:
           "Mënyra më e mirë për t'u përgatitur: shiko si duken pyetjet e vërteta të viteve të kaluara, sipas fakultetit.",
-      },
-      {
-        href: "/fakultetet",
-        label: "Fakultetet e UP-së",
-        text: "14 fakultetet e Universitetit të Prishtinës, me lëndët e tyre.",
-        details: "Çdo fakultet i UP-së me lëndët sipas vitit dhe materialet që studentët kanë ndarë për to.",
       },
     ],
   },
@@ -145,7 +139,7 @@ export const NAV_GROUPS = [
       {
         href: "/ambasadoret",
         label: "Ambasadorët",
-        text: "Studentët që e përfaqësojnë E-Studenti në fakultetin e tyre.",
+        text: "Studentët që e përfaqësojnë E-Studenti në fakultetin dhe universitetin e tyre.",
         details: "Kush janë, çfarë bëjnë dhe si mund të bëhesh njëri prej tyre.",
       },
       {
@@ -153,6 +147,12 @@ export const NAV_GROUPS = [
         label: "Rreth nesh",
         text: "Kush jemi, si funksionon platforma dhe si i trajtojmë materialet.",
         details: "Pse e nisëm, si kontrollohen materialet dhe parimet që nuk ndryshojnë.",
+      },
+      {
+        href: "/statistikat",
+        label: "Statistikat",
+        text: "Sa materiale janë ndarë, sa shikohen e shkarkohen, dhe ku.",
+        details: "Materialet, shikimet, shkarkimet, kontribuesit më aktivë dhe aktiviteti sipas fakultetit, pa të dhëna për persona.",
       },
       {
         href: "/rreth-nesh/pyetje-te-shpeshta",

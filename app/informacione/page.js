@@ -214,7 +214,7 @@ export default function InformacionePage() {
               {t("Faqe komunitare, jo e lidhur zyrtarisht me asnjë universitet.")}
             </p>
           </div>
-          <Photo photo={PHOTOS.canteen} priority />
+          <Photo photo={PHOTOS.philosophy} priority />
         </div>
       </section>
 

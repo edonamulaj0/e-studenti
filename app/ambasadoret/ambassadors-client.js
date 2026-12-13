@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import Section from "../components/Section";
 import ViberIcon, { VIBER_URL } from "../components/ViberIcon";
 import { useT } from "../components/Preferences";
 import { AMBASSADORS } from "../lib/ambassadors";
-import { FACULTIES } from "../lib/material-options";
+import { getUniversity } from "../lib/directory";
+import { DEFAULT_UNIVERSITY, FACULTIES } from "../lib/material-options";
+import { plainName, unitHref, universityHref } from "../lib/units";
 
 const DUTIES = [
   {
@@ -23,7 +26,7 @@ const DUTIES = [
 ];
 
 const GAINS = [
-  "Emri yt shfaqet në këtë faqe, me fakultetin tënd.",
+  "Emri yt shfaqet në këtë faqe dhe në faqen e fakultetit tënd.",
   "Përvojë e vërtetë në një projekt studentor, që mund ta shkruash në CV.",
   "Bëhesh pjesë e ekipit që vendos çfarë shtohet më pas në faqe.",
 ];
@@ -41,7 +44,10 @@ function ViberButton({ label }) {
 
 export default function AmbassadorsClient() {
   const t = useT();
-  const byFaculty = new Map(AMBASSADORS.map((a) => [a.faculty, a]));
+  const atUp = AMBASSADORS.filter((a) => a.university === DEFAULT_UNIVERSITY && a.faculty);
+  const byFaculty = new Map(atUp.map((a) => [a.faculty, a]));
+  const elsewhere = AMBASSADORS.filter((a) => a.university !== DEFAULT_UNIVERSITY);
+  const who = (person) => [person.name, person.year && t(person.year)].filter(Boolean).join(" · ");
 
   return (
     <div className="bg-cream-50">
@@ -51,7 +57,7 @@ export default function AmbassadorsClient() {
           <h1 className="page-title mt-4">{t("Ambasadorët")}</h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-gray-600 md:text-xl md:leading-9">
             {t(
-              "Në çdo fakultet, një student që e njeh nga brenda. Ambasadorët sjellin materialet, i kontrollojnë dhe na tregojnë çfarë ndryshon, që faqja të jetë e saktë për të gjithë."
+              "Në çdo fakultet dhe universitet, një student që e njeh nga brenda. Ambasadorët sjellin materialet, i kontrollojnë dhe na tregojnë çfarë ndryshon, që faqja të jetë e saktë për të gjithë."
             )}
           </p>
           <div className="mt-8">
@@ -81,9 +87,7 @@ export default function AmbassadorsClient() {
               {t("Ambasadorët tanë")}
             </h2>
             <p className="mt-3 max-w-sm leading-relaxed text-gray-600">
-              {AMBASSADORS.length === 0
-                ? t("Po i zgjedhim ambasadorët e parë. Asnjë fakultet nuk e ka ende të vetin, kështu që mund të jesh ti.")
-                : t("Një student për çdo fakultet të Universitetit të Prishtinës. Fakultetet pa ambasador presin dikë.")}
+              {t("Një student për çdo fakultet të Universitetit të Prishtinës, dhe një për çdo universitet tjetër. Vendet bosh presin dikë.")}
             </p>
             <h3 className="mt-8 font-sans text-lg font-bold text-navy-900">{t("Çfarë fiton")}</h3>
             <ul className="mt-3 space-y-3">
@@ -95,24 +99,57 @@ export default function AmbassadorsClient() {
               ))}
             </ul>
           </div>
-          <ul className="grid auto-rows-fr gap-3 sm:grid-cols-2">
-            {FACULTIES.map((faculty) => {
-              const person = byFaculty.get(faculty.code);
-              return (
-                <li
-                  key={faculty.code}
-                  className={`flex min-h-[76px] flex-col justify-center rounded-2xl border p-4 ${
-                    person ? "border-gray-200 bg-surface" : "border-dashed border-gray-300"
-                  }`}
-                >
-                  <span className="text-sm font-semibold text-navy-900">{t(faculty.name)}</span>
-                  <span className={`mt-1 text-sm ${person ? "text-gray-700" : "text-gray-500"}`}>
-                    {person ? [person.name, person.year && t(person.year)].filter(Boolean).join(" · ") : t("Kërkojmë ambasador")}
-                  </span>
+          <div className="space-y-10">
+            <div>
+              <h3 className="mb-4 font-sans text-sm font-bold uppercase tracking-widest text-gray-500">
+                {t(plainName(getUniversity(DEFAULT_UNIVERSITY)))}
+              </h3>
+              <ul className="grid auto-rows-fr gap-3 sm:grid-cols-2">
+                {FACULTIES.map((faculty) => {
+                  const person = byFaculty.get(faculty.code);
+                  return (
+                    <li key={faculty.code}>
+                      <Link
+                        href={unitHref(DEFAULT_UNIVERSITY, faculty.code.toLowerCase())}
+                        className={`flex h-full min-h-[76px] flex-col justify-center rounded-2xl border p-4 transition-colors hover:border-burgundy-600 ${
+                          person ? "border-gray-200 bg-surface" : "border-dashed border-gray-300"
+                        }`}
+                      >
+                        <span className="text-sm font-semibold text-navy-900">{t(faculty.name)}</span>
+                        <span className={`mt-1 text-sm ${person ? "font-semibold text-burgundy-600" : "text-gray-500"}`}>
+                          {person ? who(person) : t("Kërkojmë ambasador")}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <div>
+              <h3 className="mb-4 font-sans text-sm font-bold uppercase tracking-widest text-gray-500">
+                {t("Universitetet e tjera")}
+              </h3>
+              <ul className="grid auto-rows-fr gap-3 sm:grid-cols-2">
+                {elsewhere.map((person) => (
+                  <li key={`${person.university}-${person.name}`}>
+                    <Link
+                      href={universityHref(person.university)}
+                      className="flex h-full min-h-[76px] flex-col justify-center rounded-2xl border border-gray-200 bg-surface p-4 transition-colors hover:border-burgundy-600"
+                    >
+                      <span className="text-sm font-semibold text-navy-900">
+                        {plainName(getUniversity(person.university))}
+                      </span>
+                      <span className="mt-1 text-sm font-semibold text-burgundy-600">{who(person)}</span>
+                    </Link>
+                  </li>
+                ))}
+                <li className="flex min-h-[76px] flex-col justify-center rounded-2xl border border-dashed border-gray-300 p-4">
+                  <span className="text-sm font-semibold text-navy-900">{t("Universiteti yt?")}</span>
+                  <span className="mt-1 text-sm text-gray-500">{t("Kërkojmë ambasador për çdo universitet tjetër")}</span>
                 </li>
-              );
-            })}
-          </ul>
+              </ul>
+            </div>
+          </div>
         </div>
       </Section>
 

@@ -19,7 +19,11 @@ const PAGES = [
   "/lenda/anatomi-med",
   "/kerkesat",
   "/universitetet",
-  "/fakultetet/fiek",
+  "/universitetet/universiteti-i-prishtines-hasan-prishtina",
+  "/universitetet/universiteti-i-prishtines-hasan-prishtina/fiek",
+  "/universitetet/universiteti-i-prishtines-hasan-prishtina/fiek/elektroenergjetike-bsc-prishtine",
+  "/universitetet/kolegji-ubt/shendetesi-mjekesi",
+  "/universitetet/kolegji-ubt/shendetesi-mjekesi/estetike-dhe-kozmetologji-bsc-prishtine",
   "/llogaria/hyr",
   "/privatesia",
   "/informacione",
@@ -177,7 +181,7 @@ describe("sections", () => {
     await page.getByRole("button", { name: "Hap Pranimi" }).click();
     await page.locator("#menu-pranimi").getByRole("link", { name: /Testi i interesave/ }).waitFor();
     await page.keyboard.press("Escape");
-    await page.locator("nav").getByRole("link", { name: "Pranimi", exact: true }).click();
+    await page.getByRole("navigation", { name: "Kryesore" }).getByRole("link", { name: "Pranimi", exact: true }).click();
     await page.waitForURL(/\/pranimi$/);
     await page.getByRole("heading", { level: 1, name: "Pranimi" }).waitFor();
     assert.deepEqual(problems, []);
