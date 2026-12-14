@@ -6,8 +6,8 @@ import { ArrowRight, ExternalLink, MapPin, Search } from "lucide-react";
 import { useT } from "../../components/Preferences";
 import Section from "../../components/Section";
 import ContributeCallout from "../../components/ContributeCallout";
-import { LEVELS, getUniversity, sectorLabel } from "../../lib/directory";
-import { matchesSearch } from "../../lib/search-text";
+import { LEVELS, getUniversity, programmesOf, sectorLabel } from "../../lib/directory";
+import { queryWords, searchProgrammes } from "../../lib/programme-search";
 import { isKnownUniversity } from "../../lib/placement";
 import { ambassadorsFor } from "../../lib/ambassadors";
 import { hasFaculties, plainName, unitHref, unitsOf } from "../../lib/units";
@@ -55,13 +55,14 @@ export default function UniversityClient({ slug }) {
   const units = useMemo(() => unitsOf(slug), [slug]);
   const faculties = hasFaculties(slug);
 
-  const shown = useMemo(
-    () =>
-      units
-        .map((u) => ({ ...u, programmes: u.programmes.filter((p) => matchesSearch(query, p.name, p.nameEn)) }))
-        .filter((u) => u.programmes.length > 0),
-    [units, query]
-  );
+  // The same forgiving search as on /universitetet: typos, missing ë, English names.
+  const shown = useMemo(() => {
+    if (!queryWords(query).length) return units;
+    const found = new Set(searchProgrammes(query, programmesOf(slug)).flatMap((g) => g.programmes));
+    return units
+      .map((u) => ({ ...u, programmes: u.programmes.filter((p) => found.has(p)) }))
+      .filter((u) => u.programmes.length > 0);
+  }, [units, query, slug]);
 
   if (!university) return null;
   const name = plainName(university);
