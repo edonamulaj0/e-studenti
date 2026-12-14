@@ -231,6 +231,26 @@ describe("search", () => {
   });
 });
 
+describe("programme search", () => {
+  it("shows where a programme is taught, typos and places included", async () => {
+    const { page, problems } = await open("/universitetet");
+    const box = page.getByRole("searchbox");
+    await box.fill("infermjeri");
+    await page.getByRole("heading", { name: "Infermieri", exact: true }).waitFor({ timeout: 5000 });
+    assert.match(await page.getByRole("status").first().textContent(), /4 universitete/);
+    assert.match(page.url(), /\?kerko=infermjeri$/);
+    await box.fill("psikologji peja");
+    await page.getByText("Nuk ofrohet në «peja»").waitFor({ timeout: 5000 });
+    await box.fill("stommatollogjji");
+    await page.getByRole("button", { name: "Stomatologji", exact: true }).click();
+    assert.equal(await box.inputValue(), "Stomatologji");
+    await page.getByRole("button", { name: "Pastro kërkimin" }).click();
+    assert.equal(await page.getByRole("link", { name: /Kolegji AAB/ }).count(), 1);
+    assert.deepEqual(problems, []);
+    await page.close();
+  });
+});
+
 describe("erasmus", () => {
   it("groups calls by university, marks expired ones, and lists Mundus programmes", async () => {
     const { page, problems } = await open("/erasmus");
